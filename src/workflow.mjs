@@ -1,0 +1,217 @@
+import { ensure, string, Stop, argv } from './util.mjs';
+
+export const stages = {
+  brief: {
+    role: 'Product owner',
+    instruction: 'Turn the goal into a small, testable outcome. Identify the user and essential constraints. ' +
+      'Give concrete acceptance criteria. Use existing conventions. Ask only if a missing decision prevents safe progress.',
+    example: { summary: 'Who needs what and why', criteria: ['An observable result'] },
+    manual: 'loopsail done "Describe the expected behavior" --criterion "A measurable user outcome"',
+  },
+  plan: {
+    role: 'Planner',
+    instruction: 'Inspect the existing project. Choose the simplest design that fits the request. ' +
+      'Split the work into small ordered tasks. Each task must leave the project testable. ' +
+      'Include implementation and tests. Use one task for small changes. Preserve unrelated work.',
+    example: { design: 'Approach, key files and trade-offs', tasks: [{ title: 'A small change', acceptance: 'What must work' }] },
+    manual: 'loopsail done "How to implement it" --task "First change" --task "Second change"',
+  },
+  confirm: {
+    role: 'Project owner',
+    instruction: 'Check the scope, criteria and tasks. Confirm the plan or request a revision.',
+    manual: 'loopsail approve   or   loopsail revise "What needs to change"',
+  },
+  build: {
+    role: 'Developer',
+    instruction: 'Implement only the current task in the working directory. Write or update meaningful tests. ' +
+      'Use the requested language or existing project conventions. Preserve behavior from previous tasks. ' +
+      'Leave the changes in the working tree for the runner to check.',
+    example: { summary: 'Files changed, behavior added, tests added' },
+    manual: 'Make the change and add tests, then run loopsail done "What changed"',
+  },
+  check: {
+    role: 'Test runner',
+    instruction: 'Run the configured project checks against the working tree.',
+    manual: 'loopsail check   or   loopsail check --manual "What you verified and how"',
+  },
+  review: {
+    role: 'Reviewer',
+    instruction: 'Read the actual implementation and tests. Review the current task against its acceptance criteria ' +
+      'and earlier work. Look for regressions and missing edge cases. Do not edit files. ' +
+      'Return verdict "changes" with a concrete fix if anything blocks acceptance. Otherwise return "pass" with evidence.',
+    example: { verdict: 'pass', summary: 'Evidence or precise requested changes' },
+    manual: 'loopsail done "Why it passes"   or   loopsail fix "What is still wrong"',
+  },
+  fix: {
+    role: 'Developer',
+    instruction: 'Investigate the last failed check or review. Fix the cause in the working tree. ' +
+      'Add a regression test where applicable. Keep the agreed requirements and verification commands intact.',
+    example: { summary: 'Cause, changes and regression coverage' },
+    manual: 'Repair the issue, then run loopsail done "What was fixed"',
+  },
+  final: {
+    role: 'Test runner',
+    instruction: 'Run the entire configured check suite once more after all tasks pass review.',
+    manual: 'loopsail check   or   loopsail check --manual "Describe your final acceptance test"',
+  },
+  ready: {
+    role: 'Maintainer',
+    instruction: 'Inspect the delivery report. The runner has stopped. Nothing has been published.',
+    manual: 'loopsail report   or   loopsail new "Next feature"',
+  },
+};
+
+function list(value, label, max) {
+  ensure(Array.isArray(value) && value.length && value.length <= max, 'Provide 1 to ' + max + ' ' + label + '.');
+  return value;
+}
+
+export function record(s, type, text, data = {}) {
+  s.history.push({ seq: s.history.length + 1, at: new Date().toISOString(), cycle: s.cycle,
+    stage: s.stage, task: s.tasks[s.index] ? s.index + 1 : null, type, text, ...data });
+}
+
+export function create(goal, stack, checks, confirm = false) {
+  const s = {
+    version: 2, goal: string(goal, 'Goal'), stack: string(stack, 'Stack', 500),
+    checks: checks.map(argv), confirm, stage: 'brief', cycle: 1, index: 0,
+    brief: null, design: null, tasks: [], feedback: null, verification: null,
+    blocker: null, notes: [], history: [], archives: [],
+  };
+  record(s, 'started', s.goal);
+  return s;
+}
+
+export function validate(s) {
+  ensure(s?.version === 2 && Object.hasOwn(stages, s.stage), 'This project has an unsupported workflow format or stage.');
+  string(s.goal, 'Goal');
+  ensure(Array.isArray(s.checks) && Array.isArray(s.history) && Array.isArray(s.tasks) &&
+    Array.isArray(s.notes) && Number.isInteger(s.index) && s.index >= 0, 'Invalid project state.');
+  ensure(s.checks.every(c => Array.isArray(c) && argv(c)), 'Malformed check list.');
+  if (!['brief','plan'].includes(s.stage)) ensure(s.tasks[s.index], 'Missing current task.');
+  return s;
+}
+
+export function newCycle(s, goal) {
+  ensure(s.stage === 'ready', 'Finish the current goal before starting another.');
+  const next = create(goal, s.stack, s.checks, s.confirm);
+  const { history, archives, ...snapshot } = s;
+  Object.assign(s, next, { history, archives: [...archives, snapshot], cycle: s.cycle + 1 });
+  record(s, 'started', s.goal);
+}
+
+export function result(s, response, actor = 'operator') {
+  ensure(!s.blocker, 'Use loopsail answer before continuing.');
+  ensure(response && typeof response === 'object' && !Array.isArray(response), 'Expected a JSON object.');
+  ensure(stages[s.stage].example, 'This stage requires a dedicated command. See loopsail next.');
+  if (Object.hasOwn(response, 'blocked')) {
+    s.blocker = string(response.blocked, 'Question');
+    record(s, 'blocked', s.blocker, { actor });
+    return;
+  }
+  const task = s.tasks[s.index];
+  switch (s.stage) {
+    case 'brief': {
+      s.brief = { summary: string(response.summary, 'Summary'),
+        criteria: list(response.criteria, 'criteria', 30).map(c => string(c, 'Criterion', 1200)) };
+      record(s, 'brief', s.brief.summary, { actor, criteria: s.brief.criteria });
+      s.stage = 'plan';
+      return;
+    }
+    case 'plan': {
+      const tasks = list(response.tasks, 'tasks', 50).map((t,i) => ({
+        id: 'T'+(i+1), depends: i ? ['T'+i] : [],
+        role: ['designer','frontend','backend','developer','qa','operations'].includes(t?.role) ? t.role : 'developer',
+        title: string(t?.title, 'Task title', 500), acceptance: string(t?.acceptance, 'Task acceptance', 2000),
+        fixes: 0, done: false, work: '', review: '',
+      }));
+      s.design = string(response.design, 'Design');
+      s.tasks = tasks;
+      record(s, 'planned', s.design, { actor, tasks: tasks.map(t => t.title) });
+      s.stage = s.confirm ? 'confirm' : 'build';
+      s.feedback = null;
+      return;
+    }
+    case 'build':
+    case 'fix': {
+      task.work = string(response.summary, 'Change summary');
+      if (s.stage === 'fix') task.fixes++;
+      record(s, s.stage === 'fix' ? 'fixed' : 'built', task.work, { actor });
+      s.verification = null;
+      s.stage = 'check';
+      return;
+    }
+    case 'review': {
+      ensure(['pass', 'changes'].includes(response.verdict), 'Review verdict must be pass or changes.');
+      const summary = string(response.summary, 'Review');
+      if (response.verdict === 'changes') return fail(s, 'review', summary, { actor });
+      record(s, 'accepted', summary, { actor });
+      task.review = summary;
+      task.done = true;
+      s.feedback = null;
+      if (s.index + 1 < s.tasks.length) {
+        s.index++;
+        s.verification = null;
+        s.stage = 'build';
+      } else s.stage = 'final';
+      return;
+    }
+  }
+}
+
+export function fail(s, kind, message, metadata = {}) {
+  s.feedback = { kind, message };
+  record(s, kind + '-failed', message, metadata);
+  s.tasks[s.index].done = false;
+  s.verification = null;
+  s.stage = 'fix';
+}
+
+export function checked(s, results, fingerprint, manual = null) {
+  ensure(['check','final'].includes(s.stage), 'A check is not due. Run loopsail next.');
+  const failed = results.find(r => !r.passed);
+  if (failed) {
+    const message = failed.command + ' failed (' + failed.reason + ').\n' + failed.output;
+    return fail(s, 'check', message, { results });
+  }
+  ensure(results.length || manual, 'No checks were executed.');
+  s.verification = { fingerprint, manual, results };
+  record(s, manual ? 'manual-check' : 'checks-passed', manual || results.length + ' checks passed.', { results });
+  s.feedback = null;
+  s.stage = s.stage === 'final' ? 'ready' : 'review';
+  if (s.stage === 'ready') record(s, 'ready', s.goal);
+}
+
+export function answer(s, text) {
+  const message = string(text, 'Note');
+  s.notes.push({ question: s.blocker, message });
+  record(s, s.blocker ? 'answered' : 'note', message);
+  s.blocker = null;
+}
+
+export function confirmation(s, feedback) {
+  ensure(s.stage === 'confirm', 'No plan confirmation pending.');
+  if (feedback !== undefined) {
+    s.feedback = { kind: 'plan', message: string(feedback, 'Revision') };
+    record(s, 'plan-revision', feedback);
+    s.stage = 'plan';
+  } else {
+    record(s, 'approved', 'The operator confirmed the plan.');
+    s.stage = 'build';
+  }
+}
+
+export function reopen(s, why) {
+  ensure(['ready', 'final', 'review'].includes(s.stage), 'Reopen an accepted or tested change.');
+  record(s, 'reopened', string(why, 'Reason'));
+  s.tasks[s.index].done = false;
+  s.verification = null;
+  s.blocker = null;
+  s.stage = 'check';
+}
+
+export function guard(s, currentFingerprint) {
+  if (['review','final','ready'].includes(s.stage) && s.verification?.fingerprint !== currentFingerprint) {
+    throw new Stop('Files changed since the last check. Run loopsail reopen, then check and review again.');
+  }
+}
