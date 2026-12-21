@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LoopSail | See what passed</title>
+<meta name="description" content="A local CLI for planning, checking and repairing software with one coding assistant. Try three examples without an account.">
+<link rel="stylesheet" href="site.css"></head>
+<body><header><strong><a href="./index.html">LoopSail</a></strong><nav><a href="#try">Try it locally</a><a href="article.html">Behind the build</a><a id="repo" hidden>GitHub</a></nav></header>
+<main><div class="hero"><section><small>OPEN SOURCE / DEVELOPER PREVIEW</small>
+<h1>What passed?<br><i>What broke?</i><br>What’s next?</h1>
+<p class="lead">Give your coding assistant a repeatable workflow. Follow a task from its first failing test to a reviewed fix, even after the chat ends.</p>
+<a class="action" href="#try">Run an example</a></section>
+<div class="console"><small>POCKET LEDGER / SCRIPTED WALKTHROUGH</small>
+<p><code>$ loopsail create ledger pocket</code></p>
+<ol id="log">
+<li class="warn active"><span>FAIL</span>API accepts zero cents</li>
+<li><span>REPAIR</span>Require a positive amount</li>
+<li><span>PASS</span>Account and validation checks</li>
+<li class="warn"><span>REVIEW</span>Missing startup instructions</li>
+<li><span>REPAIR</span>Restore the project guide</li>
+<li><span>READY</span>Final checks passed</li></ol>
+<p aria-live="polite" id="detail">The browser rejects €0.00. The API needs to enforce the same rule.</p>
+<button id="step">Next event</button>
+</div></div>
+<section id="try"><h2>Try a failure you can reproduce.</h2>
+<p>With Node.js 20+ installed, open the source checkout and run <code>npm install -g .</code> or download the release archive and run <code>npm install -g ./loopsail.tgz</code>. Choose a fresh directory for each example.</p>
+<div class="cards">
+<section><h3>Pocket Ledger</h3><p>Create a disposable account and add an expense. Open the local app on port 4173.</p><pre>loopsail create ledger pocket
+cd pocket
+node start.mjs</pre></section>
+<section><h3>Queue</h3><p>Send a task to a local HTTP service and check how it handles empty input.</p><pre>loopsail create queue tickets
+cd tickets
+node api.mjs</pre></section>
+<section><h3>Hours</h3><p>Summarize a CSV in Python. See a failing test catch a negative time entry.</p><pre>loopsail create hours week
+cd week
+python3 hours.py sample.csv</pre></section>
+</div>
+<p>Run <code>loopsail report</code> inside any example. The example recipes use scripted decisions and real local checks. No AI account required.</p>
+</section>
+</main><footer><span>LoopSail · Apache-2.0</span><a href="article.html">Read the engineering notes</a></footer>
+<script>
+const parts=location.pathname.split('/').filter(Boolean);
+if(location.hostname.endsWith('.github.io')&&parts[0]&&/^[\w.-]+$/.test(parts[0])){
+ const link=document.querySelector('#repo');
+ link.href='https://github.com/'+location.hostname.split('.')[0]+'/'+parts[0];link.hidden=false;
+}
+const items=document.querySelectorAll('#log li');
+const notes=[document.querySelector('#detail').textContent,'The developer replaces the complete API file. The runner repeats the same checks.','Two accounts are tested. One account cannot remove an expense belonging to the other.','Code can pass while a new user still cannot run it. The reviewer returns the documentation task.','The complete guide explains how to start the two servers and what happens on restart.','This is a local release candidate. Open the report to inspect the results.'];
+let index=0;
+document.querySelector('#step').onclick=function(){
+ items[index].classList.remove('active');index=(index+1)%items.length;
+ items[index].classList.add('active');
+ document.querySelector('#detail').textContent=notes[index];
+ this.textContent=index===items.length-1?'Start again':'Next event';
+};
+</script></body></html>
