@@ -1,0 +1,18 @@
+# Security and privacy
+
+Use trusted working copies and keep a backup. This is a developer preview. Do not rely on it as the sole security control for a release. Report sensitive problems privately using the repository's private vulnerability reporting channel if enabled. If no channel exists, ask for a private contact without posting sensitive details.
+
+## Boundaries
+
+- Inspect the repository, chosen executable paths, commands, scripts and operational configuration before use. Local workflow records are mutable. A copied workflow could contain dangerous commands. CLI checks, explicit rescue baseline checks, cleanup checks and trusted script drivers can run code with your account's permissions. Do not run these on untrusted projects.
+- Managed role processes use a restricted Linux filesystem with Bubblewrap. System directories including /opt and /usr are readable. The provider cannot directly write the host project through normal file access. Checks get a disposable writable copy. Network access is **not blocked**. This mode does not defend against malicious services or replace a separate sandbox for untrusted code.
+- A managed worker sees the included text and recent workflow context. Selected authentication variables go to the corresponding provider. CLI configuration or session files in your home directory are not mounted. Secret detection is heuristic and cannot guarantee privacy. Inspect input and remove actual secrets and confidential information before invoking any provider.
+- The scanner omits dotfiles, private-looking filenames, binary data, common caches and generated output. Exclusions can hide relevant source. Review coverage before use. An inventory is evidence of file reading, not model comprehension.
+- Keep `.loopsail/`, `.loopsail-kit/` and legacy state private. They may contain raw source backups, checks, file paths, failure output and private notes. Ignore rules are not access controls. Review shared plans, dashboards and terminal output before posting.
+- Only whole-file proposal operations have a transaction journal. The latest transaction can be rolled back if its output still matches. Avoid concurrent editors. A local process that can change the journal, replace directories during a write or modify workflow files can defeat these controls. No automatic migration rollback or remote recovery is provided.
+- Never grant an assistant write scope over protected data, tests you need as independent evidence, or release credentials. Passing a command checks its exit status. It cannot confirm test completeness. Use branch protection, dependency review, independently maintained tests and human review before deployment.
+- Staging creates local snapshots. Deployments to public hosts, registry publishing and external communications require separate operator action. The teaching applications are local demos only.
+
+## Reporting template
+
+Include the operating system, Node version, command, expected behavior, observed behavior and a minimal synthetic reproduction. Remove all keys, internal customer details and private output.
