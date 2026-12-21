@@ -1,0 +1,113 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import {atomic,digest,ensure,exists,fingerprint} from './util.mjs';
+import {read,save} from './project.mjs';
+
+const skip=new Set(['.git','.hg','.svn','.loopsail','.loopsail-kit','.edai','node_modules','venv','.venv','dist','build','target','out','vendor','coverage','__pycache__','.cache','.next','.gradle','.mypy_cache','.pytest_cache','.turbo','.nuxt','.tox','bin-debug']);
+const hidden=/(^\.|^(?:env|keyfile|private|service[-_]?account|secret|credentials?)(?:[-_.]|$)|^(?:id_rsa|id_ed25519|credentials|secrets?|auth|tokens?)(?:\.|$)|\.(?:key|pem|p12|pfx|crt|kdbx|sqlite3?|db|log|pyc)$)/i;
+export const secret=/-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----|(?:password|token|secret|api[_-]?key)["']?\s*[:=]\s*["'][^"'$\s]{8,}["']|\b(?:ghp_|github_pat_|sk-live-|sk-proj-)[a-zA-Z0-9_-]{12,}/i;
+const protectedFile=/^(?:AGENTS|CLAUDE|GEMINI|LoopSail|CONVENTIONS)\.md$/i;
+export function inventory(root,withText=false){
+  const files=[],omitted=[],issues=[];
+  let bytes=0;
+  function walk(dir){
+    for(const entry of fs.readdirSync(dir,{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name))){
+      const n=entry.name,full=path.join(dir,n),key=path.relative(root,full).split(path.sep).join('/');
+      if(skip.has(n)||hidden.test(n)||entry.isSymbolicLink()){
+        omitted.push({path:key,reason:'private, generated or linked'});continue;
+      }
+      if(entry.isDirectory()){walk(full);continue;}
+      if(!entry.isFile()||fs.statSync(full).size>512*1024){omitted.push({path:key,reason:'large or special'});continue;}
+      const raw=fs.readFileSync(full);
+      if(raw.includes(0)||!Buffer.from(raw.toString()).equals(raw)){omitted.push({path:key,reason:'binary'});continue;}
+      const text=raw.toString();
+      if(secret.test(text)){
+        issues.push({severity:'block',path:key,rule:'possible credential',action:'Review and remove sensitive literals before sharing.'});
+        omitted.push({path:key,reason:'potential secret'});continue;
+      }
+      bytes+=raw.length;
+      const item={path:key,hash:digest(raw),bytes:raw.length};
+      if(withText&&bytes<=384*1024)item.content=text;
+      files.push(item);
+    }
+  }
+  walk(root);
+  return {files,omitted,issues,bytes,revision:fingerprint(root)};
+}
+function output(root,key){
+  ensure(typeof key==='string' && key.length<=300 && !path.isAbsolute(key),'Invalid proposal path.');
+  const parts=key.split('/');
+  let dir=root;
+  for(const name of parts){
+    ensure(/^[a-zA-Z0-9_@+][-a-zA-Z0-9_. @+]*$/.test(name)&&!/[. ]$/.test(name)&&!skip.has(name)&&!hidden.test(name)&&!protectedFile.test(name)&&!/^(?:nul|prn|aux|con|com\d|lpt\d)(\.|$)/i.test(name),'Unsafe component '+name);
+    dir=path.join(dir,name);
+    if(exists(dir)) {
+      const st=fs.lstatSync(dir);
+      ensure(!st.isSymbolicLink()&&(st.isDirectory()||st.isFile()&&st.nlink===1),'Unsafe link or special file.');
+    }
+  }
+  return dir;
+}
+function current(p){
+  if(!exists(p))return null;
+  const st=fs.lstatSync(p);
+  ensure(st.isFile()&&st.size<=512*1024,'Expected small text file.');
+  const buf=fs.readFileSync(p);
+  ensure(!buf.includes(0)&&buf.equals(Buffer.from(buf.toString()))&&!secret.test(buf.toString()),'Excluded input file.');
+  return {hash:digest(buf),text:buf.toString(),mode:st.mode&0o777};
+}
+function write(root,row,undo=false){
+  const file=output(root,row.path);
+  const old=undo?row.after:row.before,next=undo?row.before:row.after;
+  const actual=current(file)?.hash??null;
+  if(actual===(next?.hash??null))return;
+  ensure(actual===(old?.hash??null),'Refusing concurrent change to '+row.path);
+  if(!next){fs.unlinkSync(file);return;}
+  fs.mkdirSync(path.dirname(file),{recursive:true});
+  atomic(file,next.text);
+  fs.chmodSync(file,next.mode);
+}
+export function recover(root,rollback=false){
+  const key=rollback?'checkpoint.json':'transaction.json', data=read(root,key);
+  ensure(data?.active,'No active '+key);
+  ensure(!rollback||!read(root,'transaction.json')?.active,'Recover interrupted work first.');
+  for(const row of data.rows){
+    const h=current(output(root,row.path))?.hash??null;
+    ensure(h===row.after.hash||(!rollback&&h===(row.before?.hash??null)),'Local edits detected. Preserve '+row.path+' before recovery.');
+  }
+  if(rollback)save(root,'transaction.json',data);
+  for(const row of [...data.rows].reverse())write(root,row,true);
+  save(root,'transaction.json',{active:false});
+  save(root,'checkpoint.json',{active:false});
+  return data.rows.map(r=>r.path);
+}
+export function applyFiles(root,proposal,scope,revision,preview=false){
+  ensure(!read(root,'transaction.json')?.active,'Use loopsail recover first.');
+  ensure(Array.isArray(scope)&&scope.length,'Declare allowed files or folders with --scope.');
+  ensure(revision===fingerprint(root),'Stale project revision. Refresh context.');
+  ensure(!('patch' in proposal)&&!('diff' in proposal)&&Array.isArray(proposal.files)&&proposal.files.length>0&&proposal.files.length<=60,'Expected complete files only.');
+  const seen=new Set();
+  const rows=proposal.files.map(item=>{
+    const key=item.path;
+    const p=output(root,key);
+    ensure(scope.some(s=>s===key||key.startsWith(s.replace(/\/$/,'')+'/')),'Outside approved scope: '+key);
+    ensure(!seen.has(key.toLowerCase()),'Duplicate path.');seen.add(key.toLowerCase());
+    const before=current(p);
+    ensure(item.base===(before?.hash??null),'Stale base for '+key);
+    const text=item.content;
+    ensure(typeof text==='string'&&!text.includes('\0')&&Buffer.byteLength(text)<=512*1024&&!secret.test(text)&&!/^(\*\*\* Begin Patch|diff --git |@@ |--- .+\r?\n\+\+\+ )/m.test(text),'Invalid whole-file content.');
+    return {path:key,before,after:{text,hash:digest(text),mode:before?.mode??0o644}};
+  }).filter(r=>r.before?.hash!==r.after.hash);
+  ensure(rows.length,'No change proposed.');
+  for(const a of rows)for(const b of rows)ensure(!a.path.startsWith(b.path+'/'),'File and folder overlap.');
+  const paths=rows.map(r=>r.path);
+  if(preview)return paths;
+  const tx={active:true,revision,rows};
+  save(root,'transaction.json',tx);
+  try{
+    for(const row of rows)write(root,row);
+    save(root,'checkpoint.json',tx);
+    save(root,'transaction.json',{active:false});
+  }catch(error){recover(root);throw error;}
+  return paths;
+}
