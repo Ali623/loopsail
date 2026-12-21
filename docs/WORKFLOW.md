@@ -1,0 +1,140 @@
+# Using LoopSail
+
+Commands operate in the current folder. Use `loopsail -C "path to project" next` to work elsewhere. Install, start or init can create a missing project root. `demo` creates a dedicated sample folder.
+
+| Need | Command |
+|---|---|
+| Start or resume interactively | `loopsail` |
+| Discover common stack markers without running anything | `loopsail detect` |
+| Describe the goal and your preferences | `loopsail init "Goal" --stack "Any language" --check "command"` |
+| See the current role, evidence and next action | `loopsail next` or `loopsail handoff` |
+| Inspect the current state programmatically | `loopsail status --json` |
+| Finish the brief | `loopsail done "Who needs what" --criterion "What works"` |
+| Create a plan | `loopsail done "Design approach" --task "First change" --task "Second change"` |
+| Confirm or revise a plan when `--pause-plan` was selected | `loopsail approve` or `loopsail revise "Feedback"` |
+| Finish building or repairing the current task | `loopsail done "What changed"` |
+| Run the checks when due | `loopsail check` |
+| Supply or replace the entire check list at a check stage | `loopsail check --check "command one" --check "command two"` |
+| Provide manual evidence when no commands are configured | `loopsail check --manual "What was observed"` |
+| Complete review or return for repairs | `loopsail done "Review evidence"` or `loopsail fix "Specific issue"` |
+| Store a decision or answer a pending question | `loopsail note "Decision"` or `loopsail answer "Reply"` |
+| Inspect history | `loopsail report` or `loopsail report --json` |
+| Verify completed work | `loopsail verify` |
+| Recheck changed files | `loopsail reopen` at review, final or ready, then `loopsail check` |
+| Start another goal in the same project | `loopsail new "Next improvement"` when ready |
+
+## Automation
+
+```sh
+loopsail run --scope src --scope tests --max-steps 25 --max-fixes 3 --timeout 300
+```
+
+The runner uses a fresh process for every agent action. All managed roles inherit the same assistant. Read [provider setup and limits](PROVIDERS.md) first. The runner continues automatically until ready, blocked, or out of budget. Automated mode needs a real check command. Add one with `--check`. Repeating the option supplies several checks in order. Check commands persist between sessions. The installer records the project choice.
+
+- By default a run gets 40 steps and each task gets three automatic repairs. The maximums are 500 steps, 30 repairs and 3,600 seconds per process. These are execution limits, not spending caps.
+- A repair counts when the developer supplies a valid completion. A failed check keeps the same task active. The repair counter persists when switching agents. Inspect the cause before raising `--max-fixes`.
+- If the agent needs information, use `loopsail answer`. If the plan needs confirmation, use `loopsail approve` or `loopsail revise`. Resume with `loopsail run --scope src` or a driver.
+- On interruption, inspect the working tree for partial edits before retrying. If a stale writer lock remains, check that the recorded process is gone and no runner is active before removing only `.loopsail/writer.lock`.
+- A nonzero check exit is a failure, even if an agent claims success. A zero exit carries only the guarantees of that check. Configure your test runner to fail on missing tests if that matters.
+
+## Choosing checks
+
+LoopSail accepts an executable plus arguments. It never evaluates command text returned in an agent response. For pipelines or shell-specific operations, put the logic in a project script you review and call that script. Command-line values can also be JSON arrays, for example `--check '["python","tools/check files.py"]'` on a POSIX shell. Repeated flags are preferable to shell chains.
+
+| Project | Possible checks, with the appropriate tools installed |
+|---|---|
+| JS or TypeScript | `npm test`, `npm run build` |
+| Python | `python -m pytest` |
+| Go | `go test ./...` |
+| Rust | `cargo test` |
+| Java or Kotlin | `mvn test` or `gradle test` |
+| .NET | `dotnet test` |
+| C or C++ | `make test` |
+| Ruby | `bundle exec rspec` |
+| PHP | `php vendor/bin/phpunit` |
+| Swift or Flutter | `swift test` or `flutter test` |
+| Other or mixed stacks | Supply your own test executable, interpreter or multiple checks. |
+
+These are examples, not claims that every toolchain has been tested. On Windows prefer native executables or an explicit interpreter for scripts. The CLI handles npm installed alongside Node. Other command wrappers such as .cmd launchers may require an explicit interpreter or a custom driver.
+
+## Exit codes
+
+0 means the requested command completed. 1 means a failed check, a pause, or a workflow block. 2 means invalid command input, setup or file access. Informational commands can succeed even on a failed task. For CI, use `loopsail verify` and supply the trusted local state separately if it is not in the checkout.
+
+## Three deterministic demonstrations
+
+Use different, empty output directories.
+
+```sh
+loopsail demo js-example
+loopsail demo py-example --lang python
+loopsail demo c-example --lang c
+```
+
+JavaScript uses Node. The Python demo uses `python3` on Unix or `python` on Windows with bytecode generation disabled. The C demo uses a Unix-like C compiler exposed as `cc` and runs the compiled test. All demos use a scripted driver, real files and local checks. They do not measure a coding provider's capabilities.
+
+## Existing projects
+
+Run `loopsail` in a project you already started. New projects store progress in `.loopsail`. LoopSail can resume a compatible `.edai/workflow.json` in its existing folder, including its writer lock. If both folders exist, the new folder takes priority. Check any earlier agent instructions for old command names before asking an agent to resume.
+
+## Setup and product commands
+
+Run `loopsail install` in the project directory and `loopsail start` for the questionnaire. Use `loopsail init` for the original, smaller goal and test-command workflow. If a workflow exists, running the CLI without arguments displays the next step.
+
+For automated setup use the following command and choose options from the table. The first argument is your goal. Quote text containing spaces. Projects created with start always wait for approval.
+
+```sh
+loopsail start "Manage a community garden" --type web --team small-team --theme minimal --data private --login required --repos single --check "node checks.mjs"
+```
+
+| Flags | Choices |
+|---|---|
+| --team | solo, small-team, organization, community |
+| --kind | app, feature, bug, rescue, cleanup, release |
+| --type | web, api, cli, mobile, desktop, library, embedded, other |
+| --mode | guided, developer, autonomous |
+| --repos | single, multiple |
+| --architecture | modular, services, serverless, existing |
+| --theme | professional, minimal, dark, creative, reference |
+| --data and --login | private, public, sensitive, unknown and required, none, external |
+| --review | owner, peer, protected-branch |
+| --hosting and --ops | later, local, managed, self-hosted and later, backups, monitoring, both |
+| --features, --budget, --stack | Plain text |
+
+Review and hosting preferences are planning inputs. Configure actual protection and identity rules with your hosting provider. Type-specific defaults are heuristics. The visual preview is a sample layout. A reference theme uses neutral styles until you provide design guidance to your developer.
+
+## Existing projects and recovery
+
+- `loopsail rescue` inspects text without executing repository code. To include real baseline commands use `loopsail rescue --check "npm test" --json` in a trusted working copy. A failing command stops subsequent checks. Inspect the result, then start with `--kind rescue` and your chosen goal.
+- `loopsail clean` lists likely cleanup work. The only built-in automatic change is trimming trailing whitespace from selected source formats. Inspect findings because whitespace can matter inside strings. Run `loopsail clean --apply --yes --check "npm test"` only on a trusted copy. It requires a passing baseline and retest, and attempts to undo its own edits on failure. Review duplicate files and weak tests manually.
+- `loopsail audit` checks a narrow set of secret patterns. It is not a dependency, licence or comprehensive application security scanner. Add appropriate tools through trusted test commands.
+- `loopsail rollback --yes` reverts the latest complete-file transaction if its files are unchanged. `loopsail recover --yes` reverses a pending transaction. Neither restores changes by external tools or a full database. Back up files first. `loopsail unlock --yes` checks the recorded local PID before removing a stale workflow lock.
+- `loopsail dashboard` writes a local HTML snapshot. Refresh it after changes. `loopsail share` prints only selected plan fields. Inspect them for sensitive business details. `loopsail review` includes the active task, check evidence, alerts and rescue findings.
+- `loopsail monitor http://127.0.0.1:4174/health` makes a single local health request and records a deduplicated alert on failure. `loopsail alert "Investigate the last failed import"` records a manual observation. Review these before creating follow-up work. No background service, automatic repair of production systems or outbound notification is enabled.
+
+## Working with a team
+
+From a Git repository with a commit, claim a task in the common Git directory and create a linked branch. Paths are created next to your checkout.
+
+```sh
+loopsail team claim --id T1 --owner sam
+loopsail team worktree --id T1 --owner sam
+loopsail team list
+loopsail team release --id T1 --owner sam
+```
+
+The claim file is created exclusively, so two linked worktrees cannot both claim the same ID. Owner labels are cooperative. They are not authenticated. Branch cleanup, merge review, distributed claims and host permissions remain with the team. Share the output of `loopsail share` in your issue or pull request. Never commit raw local workflow files.
+
+For separate components register each checkout on this machine. Use absolute or relative paths to trusted local directories.
+
+```sh
+loopsail workspace add --id web --path ../web --contract orders-v1
+loopsail workspace add --id api --path ../api --contract orders-v1
+loopsail sync
+```
+
+Sync prints fingerprints and Git revisions and flags differing declared contract labels. It does not fetch, push, merge or validate actual API schemas. Add an executable contract test before releasing. Each project runs its own workflow.
+
+## Component staging
+
+After verification, run `loopsail deploy frontend` and inspect the file list. Add `--yes` to create a local, content-addressed staging copy. Repeat for backend. This is a conservative handoff for small, plain-text component directories. Hidden, binary, large, generated and secret-like files stop staging. The target directory must be directly under the project root. There is no remote upload or production deployment. Use an independently authorized release pipeline for real environments.
