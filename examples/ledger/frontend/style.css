@@ -1,0 +1,28 @@
+:root{color:#143930;background:#f6f5ee;font-family:system-ui,sans-serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+header,main{max-width:1080px;margin:auto;padding:20px 5%}
+header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #d6dacd}
+strong{font-size:20px;letter-spacing:-.7px}strong span{font-size:28px;vertical-align:-2px}
+#gate,.columns{display:grid;grid-template-columns:1.2fr 1fr;gap:8%;align-items:center;margin:8vh 0}
+#gate>div p{max-width:360px;font-size:19px;line-height:1.6}
+h1{font:normal clamp(58px,8vw,100px)/.95 Georgia,serif;letter-spacing:-.055em;margin:26px 0}
+h2{font-size:22px;letter-spacing:-.6px;margin:0 0 20px}
+small{font-weight:bold;letter-spacing:2px}
+form{padding:clamp(20px,4vw,36px);background:white;box-shadow:0 12px 40px #183e3010;border:1px solid #e6e9df;border-radius:20px}
+form p{font-size:13px;color:#51665d;line-height:1.5;margin:20px 0 0}
+label{display:block;font-size:14px;font-weight:600;margin:18px 0}
+input,select,button{display:block;padding:13px;border:1px solid #cad6ce;font:inherit;width:100%;margin-top:7px;background:white;color:inherit;border-radius:8px;font-size:16px}
+button{color:#fff;background:#174e40;border:0;cursor:pointer;font-weight:600}
+button:hover{filter:brightness(.91)}
+.quiet,li button,#exit{color:#174e40;background:#ecf0e9}
+#exit,li button{width:auto;padding:8px;font-size:14px;margin:0}
+#error{font-weight:600;color:#932d20}
+#summary{background:#164a3e;color:#eff8c5;padding:32px;border-radius:20px}
+#total{font-size:clamp(40px,7vw,72px);overflow-wrap:anywhere;margin:16px 0}
+.columns{grid-template-columns:1fr 1.4fr;align-items:start;margin:35px 0;gap:5%}
+ul{list-style:none;padding:0}
+li{display:flex;align-items:center;gap:12px;padding:18px 0;border-top:1px solid #ccd6cf}
+li span{flex:1;overflow-wrap:anywhere}
+li small{display:block;font-size:12px;letter-spacing:0;font-weight:400;margin-top:3px}
+@media(max-width:700px){#gate,.columns{grid-template-columns:1fr;gap:30px;margin:30px 0}li{flex-wrap:wrap}}
