@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pocket Ledger</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<header><strong><span>◒</span> Pocket Ledger</strong><button hidden id="exit">Sign out</button></header>
+<main>
+<section id="gate">
+<div><small>PERSONAL EXPENSES</small><h1>Where did<br>it all go?</h1>
+<p>Keep a simple record of everyday spending. Add a purchase and see your total change.</p></div>
+<form id="auth"><h2>Open your ledger</h2>
+<label>Username<input name="name" autocomplete="username" required minlength="2" maxlength="30" placeholder="sam"></label>
+<label>Password<input type="password" name="password" required minlength="10" maxlength="100" autocomplete="current-password" placeholder="At least 10 characters"></label>
+<button value="signup">Create demo account</button><button value="login" class="quiet">Sign in</button>
+<p>Use sample details. Accounts and entries disappear when the server restarts.</p></form>
+</section>
+<section hidden id="book">
+<div id="summary"><small>TOTAL SPENT</small><h1 id="total">€0.00</h1><p id="count"></p></div>
+<div class="columns"><form id="entry"><h2>New expense</h2>
+<label>Description<input name="label" placeholder="Train ticket" required maxlength="65"></label>
+<label>Amount in euros<input type="number" step=".01" name="amount" min=".01" max="1000000" placeholder="0.00" required></label>
+<label>Category<select name="group"><option>Food</option><option>Travel</option><option>Home</option><option>Other</option></select></label>
+<button>Add expense</button></form>
+<div><h2>Recent purchases</h2><ul id="rows"></ul></div></div></section>
+<p role="alert" id="error"></p>
+</main><script src="client.js" defer></script></body></html>
