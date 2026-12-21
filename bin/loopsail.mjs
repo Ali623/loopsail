@@ -1,0 +1,265 @@
+#!/usr/bin/env node
+import fs from 'node:fs';
+import path from 'node:path';
+import { parseArgs } from 'node:util';
+import { ensure, Stop, argv, count, string, display, fingerprint } from '../src/util.mjs';
+import { Store, workflowDir } from '../src/store.mjs';
+import { create, record, result, answer, confirmation, guard, reopen, newCycle, checked } from '../src/workflow.mjs';
+import { setup } from '../src/setup.mjs';
+import { detect } from '../src/stack.mjs';
+import { agreement, connect, handoff, packet, prompt, report, status } from '../src/context.mjs';
+import { checks, driver, parseResponse } from '../src/process.mjs';
+import { auto, testStage } from '../src/runner.mjs';
+import { routes, extended } from '../src/commands.mjs';
+import { confinedChecks } from '../src/managed.mjs';
+import { read } from '../src/project.mjs';
+import { demo } from '../src/demo.mjs';
+
+const version = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url))).version;
+const help = `LoopSail | A workflow for building software in any language
+
+  loopsail install                Choose the assistant and install project instructions
+  loopsail start                  Guided questionnaire, theme and approval
+  loopsail create ledger DIR      Runnable offline project (also queue and hours)
+  loopsail run --scope src        Managed roles, Linux + Bubblewrap + configured CLI
+  loopsail clean | rescue | audit Inspect the project without editing it
+  loopsail context --json         Source inventory, exclusions and fingerprints
+  loopsail dashboard              Write a private HTML snapshot
+  loopsail deploy frontend        Preview a local staging copy. --yes writes it
+  loopsail help                   Show all commands
+  loopsail init "Goal"             Start in this folder, optionally with --stack and --check
+  loopsail init "Goal" --pause-plan --check "npm test"
+  loopsail next                    Show your role, task and next command
+  loopsail prompt                  Print the work request for a coding agent
+  loopsail done "Summary"          Finish brief, plan, build, repair or review
+  loopsail check                   Run checks for this task or the final pass
+  loopsail fix "Reason"            Request changes during review
+  loopsail run --agent claude --scope src --check "node checks.mjs"
+  loopsail auto --driver "cmd"    Trusted local scripts only. Direct file access
+  loopsail demo DIR [--lang js]    Run an offline demo in JS, Python or C
+
+Other actions
+  configure | doctor | uninstall | preview THEME | plan | review | share
+  team claim|release|worktree|list --id TASK --owner NAME
+  workspace add --id NAME --path DIR [--contract TAG] | sync | alert "Text" | monitor URL
+  apply FILE --scope DIR [--yes] | recover --yes | rollback --yes | unlock --yes
+  benchmark | run --worker FILE --scope PATH | clean --apply --yes --check CMD
+  detect | status | handoff | report | verify | instructions | connect TOOL
+  note "Text" | answer "Text" | approve | revise "Plan feedback" | reopen
+  new "Next goal" | submit [response.json] (reads stdin by default)
+
+Options
+  -C DIR                      Project directory, created if needed by init
+  --stack "any tools"         Language and framework preference
+  --check "cmd arg"           Repeat for multiple checks. Replaces saved checks.
+  --criterion "text"          Acceptance criterion for a brief, repeatable
+  --task "text"               Add a task when completing a plan, repeatable
+  --pause-plan                Require manual plan confirmation at setup
+  --manual "evidence"         Guided verification only, if no commands are configured
+  --agent NAME                Install claude, codex, gemini, opencode, aider, copilot, generic, manual
+  --scope PATH                Repeated exact file or folder for managed writes
+  --review-driver "cmd"       Use another JSON driver for review
+  --max-steps N               Auto step limit per invocation (default 40)
+  --max-fixes N               Auto repair limit per task (default 3)
+  --timeout N                 Seconds per child process (default 300)
+  --json                      Machine-readable status, next, handoff, detect or report
+  --version | --help
+
+No background service. Only run automation and check commands in trusted projects.
+Exit 0 = success, 1 = blocked or failed check, 2 = invalid input or setup.`;
+
+const str = { type: 'string' }, flag = { type: 'boolean' }, many = { type: 'string', multiple: true };
+const options = {
+  team:str,kind:str,type:str,mode:str,repos:str,architecture:str,theme:str,data:str,login:str,
+  hosting:str,review:str,ops:str,features:str,budget:str,scope:many,id:str,owner:str,path:str,
+  contract:str,worker:str,yes:flag,apply:flag,'dry-run':flag,
+  project: { ...str, short: 'C' }, help: { ...flag, short: 'h' }, version: flag,
+  stack: str, check: many, criterion: many, task: many, auto: flag, 'pause-plan': flag,
+  manual: str, agent: str, reviewer: str, driver: str, 'review-driver': str,
+  'max-steps': str, 'max-fixes': str, timeout: str, json: flag, lang: str };
+const log = message => console.log(message);
+const json = value => log(JSON.stringify(value, null, 2));
+const allowed = { ...routes,
+  init: ['stack','check','auto','pause-plan','agent','driver','reviewer','review-driver','max-steps','max-fixes','timeout'],
+  auto: ['agent','driver','reviewer','review-driver','max-steps','max-fixes','timeout','check'],
+  new: ['pause-plan'], done: ['criterion','task'], check: ['check','manual','timeout'], verify: ['timeout'],
+  demo: ['lang'], next: ['json'], handoff: ['json'], status: ['json'], report: ['json'], detect: ['json'],
+  prompt: [], instructions: [], connect: [], note: [], answer: [], approve: [], revise: [], reopen: [], fix: [], submit: [],
+};
+
+function automation(opts, timeout) {
+  const agent = driver(opts.agent, opts.driver);
+  const reviewer = opts.reviewer || opts['review-driver'] ? driver(opts.reviewer, opts['review-driver']) : null;
+  return { agent, reviewer, log, timeout,
+    maxSteps: count(opts['max-steps'] ?? 40, 'max-steps', 1, 500),
+    maxFixes: count(opts['max-fixes'] ?? 3, 'max-fixes', 0, 30) };
+}
+
+function guided(s, summary, opts) {
+  string(summary, 'Summary');
+  ensure(!opts.criterion || s.stage === 'brief', 'Use --criterion only for a brief.');
+  ensure(!opts.task || s.stage === 'plan', 'Use --task only when finishing a plan.');
+  if (s.stage === 'brief') return result(s, { summary, criteria: opts.criterion ?? [summary] });
+  if (s.stage === 'plan') {
+    const tasks = (opts.task || [s.goal]).map(title => ({ title, acceptance: title }));
+    return result(s, { design: summary, tasks });
+  }
+  if (s.stage === 'review') return result(s, { verdict: 'pass', summary });
+  if (['build','fix'].includes(s.stage)) return result(s, { summary });
+  throw new Stop('Use the command shown by loopsail next.');
+}
+
+function stale(s, root) {
+  return ['ready','final','review'].includes(s.stage) && s.verification?.fingerprint !== fingerprint(root);
+}
+
+function setChecks(s, options) {
+  if (!options.check) return;
+  const fresh = options.check.map(argv);
+  if (JSON.stringify(fresh) === JSON.stringify(s.checks)) return;
+  ensure(!['ready','review','final'].includes(s.stage), 'Reopen this task before changing accepted checks.');
+  s.checks = fresh;
+  record(s, 'checks-set', fresh.map(display).join(' / '));
+}
+
+async function main() {
+  const { values: opts, positionals } = parseArgs({ options, allowPositionals: true });
+  let [cmd, value, ...more] = positionals;
+  const root = path.resolve(opts.project || '.');
+  if (opts.help || cmd === 'help') return log(help);
+  if (opts.version) return log(version);
+  if (!cmd) {
+    if (workflowDir(root)) cmd = 'next';
+    else if (!process.stdin.isTTY) return log(help);
+    else cmd = read(root,'install.json')?'start':'install';
+  }
+  ensure(Object.hasOwn(allowed, cmd), 'Unknown command. Run loopsail --help.');
+  for (const key of Object.keys(opts)) {
+    ensure(key === 'project' || allowed[cmd].includes(key), 'Unexpected --' + key + ' for ' + cmd + '.');
+  }
+  if (Object.hasOwn(routes,cmd)) {
+    ensure(more.length<=1,'Unexpected arguments.');
+    return extended(root,cmd,value,more[0],opts);
+  }
+  if ((cmd==='auto'||opts.auto) && (opts.agent||opts.reviewer)){
+    throw new Stop('Use loopsail run --agent NAME --scope DIR for managed single-provider execution. Initialize the goal first.');
+  }
+  const inputCommands = ['init','new','done','submit','note','answer','revise','fix','demo','connect'];
+  ensure(!more.length && (!value || inputCommands.includes(cmd)), 'Unexpected arguments. Quote multi-word text.');
+  const timeout = count(opts.timeout ?? 300, 'timeout', 1, 3600);
+  if (cmd === 'instructions') return log(agreement);
+  if (cmd === 'demo') return demo(path.resolve(root, string(value, 'Demo folder')), opts.lang || 'js', log);
+  if (cmd === 'init') fs.mkdirSync(root, { recursive: true });
+  if (cmd === 'detect') {
+    const detected = detect(root);
+    if (opts.json) return json(detected);
+    log('Stack: ' + (detected.stack.join(', ') || 'No recognized markers. Any language is fine.'));
+    return log('Suggested checks: ' + (detected.suggestions.map(display).join(' / ') || 'Supply your own command.'));
+  }
+  const store = new Store(root);
+  if(read(root,'transaction.json')?.active)throw new Stop('Recover the interrupted edit with loopsail recover --yes.');
+  if (cmd === 'init') {
+    ensure(!store.present(), 'This folder already has project data. Run loopsail next to inspect it.');
+    if (!opts.auto) {
+      ensure(!opts.agent && !opts.driver && !opts.reviewer && !opts['review-driver'],
+        'Use --auto with an agent or driver. For just an instruction file, use loopsail connect TOOL after init.');
+    } else automation(opts, timeout);
+    const info = await setup(root, value, opts);
+
+    const state = create(info.goal, info.stack, info.checks, !!opts['pause-plan']);
+    store.init(state);
+    log('Started in ' + root);
+    if (!opts.auto) {
+      log(handoff(packet(state)));
+      log('For managed automation use loopsail run --scope src' + (state.checks.length ? '' : ' --check "your test command"'));
+      return;
+    }
+    cmd = 'auto';
+  }
+  if (['next','handoff','status','prompt','report'].includes(cmd)) {
+    const s = store.load();
+    const p = packet(s, stale(s, root));
+    if (cmd === 'report') return opts.json ? json({ ...s, stale: p.stale }) : log(report(s, p.stale));
+    if (opts.json) return json(p);
+    if (cmd === 'prompt') {
+      if (p.stale || p.blocker || !p.replyExample) throw new Stop('A local action is due. See loopsail next.');
+      return log(prompt(p));
+    }
+    return log(cmd === 'status' ? status(p) : handoff(p));
+  }
+
+  return store.write(async s => {
+    if (cmd === 'connect') {
+      ensure(!['review','final','ready'].includes(s.stage), 'Connect before testing or reopen first.');
+      return log('Created ' + connect(root, value).join(', '));
+    }
+    if (cmd === 'verify') {
+      if (s.stage !== 'ready') throw new Stop('Work is still at ' + s.stage + '. See loopsail next.');
+      guard(s, fingerprint(store.root));
+      const runs = s.managed ? await confinedChecks(store.root,s.checks,timeout) : await checks(store.root, s.checks, timeout, log);
+      const bad = runs.find(r => !r.passed);
+      if (bad) {
+        reopen(s, 'Previously accepted checks failed.');
+        checked(s, runs, fingerprint(store.root));
+        store.save(s);
+        throw new Stop('Verification failed. ' + bad.output);
+      }
+      guard(s, fingerprint(store.root));
+      return log('PASS | ' + s.tasks.length + ' tasks | ' + runs.length + ' automated checks.');
+    }
+    if (cmd === 'auto') {
+      ensure(!s.managed,'This cycle uses managed execution. Use loopsail run.');
+      const config = automation(opts, timeout);
+      if (s.stage !== 'ready' && !s.checks.length && !opts.check) {
+        throw new Stop('Provide a project check, for example --check "npm test". No agent was started.');
+      }
+      setChecks(s, opts);
+      store.save(s);
+      await auto(store, s, config);
+      return log(status(packet(s)) + '\nRun loopsail report to see the work. Nothing was deployed.');
+    }
+    if(s.managed&&['done','submit','check'].includes(cmd))throw new Stop('Use loopsail run to preserve managed checks and roles.');
+    if (s.blocker && cmd !== 'answer') throw new Stop('Answer the pending question with loopsail answer "your decision".');
+    if (['review','final','ready'].includes(s.stage) && cmd !== 'reopen') guard(s, fingerprint(store.root));
+    switch (cmd) {
+      case 'done': guided(s, value, opts); break;
+      case 'approve': confirmation(s); break;
+      case 'revise': confirmation(s, string(value, 'Feedback')); break;
+      case 'submit': result(s, parseResponse(fs.readFileSync(value ? path.resolve(root, value) : 0, 'utf8')), 'external'); break;
+      case 'fix':
+        ensure(s.stage === 'review', 'Request changes during review.');
+        result(s, { verdict: 'changes', summary: string(value, 'Reason') });
+        break;
+      case 'note':
+        answer(s, value);
+        break;
+      case 'answer':
+        ensure(s.blocker, 'There is no pending question. Use loopsail note for new information.');
+        answer(s, value);
+        break;
+      case 'new':
+        newCycle(s, value);
+        delete s.profile; delete s.managed;
+        if (opts['pause-plan']) s.confirm = true;
+        break;
+      case 'reopen': reopen(s, 'Operator requested a fresh check and review.'); break;
+      case 'check': {
+        setChecks(s, opts);
+        if (opts.manual !== undefined) {
+          ensure(!s.checks.length, 'Configured checks cannot be waived with --manual.');
+          string(opts.manual, 'Manual verification');
+        }
+        await testStage(store.root, s, timeout, log, opts.manual);
+        break;
+      }
+    }
+    store.save(s);
+    log(handoff(packet(s)));
+    if (cmd === 'check' && s.stage === 'fix') process.exitCode = 1;
+  });
+}
+
+main().catch(e => {
+  console.error((e instanceof Stop ? 'Paused: ' : 'Error: ') + e.message);
+  process.exitCode = e instanceof Stop ? 1 : 2;
+});
