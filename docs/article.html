@@ -1,0 +1,129 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Why I built LoopSail</title><link rel="stylesheet" href="site.css"></head><body><header><strong><a href="index.html">LoopSail</a></strong><a href="index.html#try">Try an example</a></header><main><article>
+<h1
+id="i-made-the-first-test-fail-on-purpose-heres-why-i-built-loopsail">I
+made the first test fail on purpose. Here’s why I built LoopSail.</h1>
+<p>A person enters €0.00 in an expense tracker. The browser refuses it,
+but the API accepts it. The screen looks finished. The rule is still
+broken.</p>
+<p>That’s the first thing you’ll see go wrong in Pocket Ledger, a small
+web app I bundled with LoopSail. I put the mistake there deliberately. I
+wanted anyone trying the tool to watch a failure travel from a real
+test, back to a repair step, and through a second round of checks.</p>
+<p>You can try the whole sequence on a laptop without signing into an AI
+service.</p>
+<h2 id="the-question-that-started-it">The question that started it</h2>
+<p>When a coding assistant says “done,” what should I check before I
+trust the result?</p>
+<p>An experienced developer might read the diff, inspect the test cases
+and run a few requests against the API. Someone building their first app
+may have no idea where to start. Even on a team, the evidence often
+lives in one person's chat window.</p>
+<p>I built LoopSail as a small, open-source command-line tool that keeps
+those decisions and test results with the project. It has a simple rule.
+A failed check sends the task back for repair with the actual output
+attached. A reviewer can send it back too.</p>
+<h2 id="try-it-in-a-fresh-folder">Try it in a fresh folder</h2>
+<p>With Node.js 20 or newer, download the LoopSail installer from the
+project release. From the directory containing the archive, run</p>
+<pre class="sh"><code>npm install -g ./loopsail.tgz
+loopsail create ledger pocket
+cd pocket
+loopsail report</code></pre>
+<p>If you are working from a source checkout, run
+<code>npm install -g .</code> inside the repository first. Then run the
+last three commands above from a directory where you want your demo
+project.</p>
+<p>Here’s what to look for in the report.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Event</th>
+<th>Why it matters</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>A check fails</td>
+<td>The test sends zero cents directly to the running API. The first
+draft accepts it.</td>
+</tr>
+<tr class="even">
+<td>The implementation changes</td>
+<td>The corrected rule rejects zero and negative amounts.</td>
+</tr>
+<tr class="odd">
+<td>The API tests pass</td>
+<td>The same tests check account separation, input validation and
+sign-out.</td>
+</tr>
+<tr class="even">
+<td>Review requests a change</td>
+<td>The README has a title, but a new user still cannot run the project
+from those instructions.</td>
+</tr>
+<tr class="odd">
+<td>The final checks pass</td>
+<td>The report ties the result to the project files that were
+checked.</td>
+</tr>
+</tbody>
+</table>
+<p>Now try the app.</p>
+<pre class="sh"><code>loopsail verify
+node start.mjs</code></pre>
+<p>Go to <a href="http://127.0.0.1:4173">the local app</a>. Create a
+disposable account, record an expense, sign out and use a second
+account. You should see an empty list. Restarting the server clears the
+demo data.</p>
+<p>The example uses bundled source files and a scripted reviewer. The
+tests make real HTTP requests. I chose a repeatable demonstration so
+anyone can examine exactly what failed and how the runner responded. It
+tells us nothing about which AI model writes the best software.</p>
+<h2 id="what-happens-when-the-code-changes">What happens when the code
+changes?</h2>
+<p>Stop the demo and change a visible label in
+<code>frontend/index.html</code>. Run <code>loopsail verify</code>
+again.</p>
+<p>LoopSail should pause because the current files no longer match the
+earlier result. It's a useful interruption. A test from yesterday cannot
+tell you whether today's edited files still work.</p>
+<p>To check the change, run <code>loopsail reopen</code>, then
+<code>loopsail check</code>. Review the label in the browser. If it
+looks right, record what you actually checked with
+<code>loopsail done "Reviewed the updated label"</code>, run
+<code>loopsail check</code> once more, and verify again.</p>
+<p>That small experiment captures the reason I wanted a workflow that
+could outlive a chat session.</p>
+<h2 id="how-i-use-it-on-a-new-project">How I use it on a new
+project</h2>
+<p>In an empty directory I run <code>loopsail install</code> and choose
+one assistant or manual mode. Then I run
+<code>loopsail start</code>.</p>
+<p>I can take a short questionnaire or make more detailed choices about
+architecture, data, design and hosting. I get a proposed plan before
+implementation. If I'm working with someone else, I can share a reduced
+copy of the plan while keeping raw logs local.</p>
+<p>In the experimental Linux runner, one provider can take on developer,
+QA, security and review roles in separate sessions. A worker proposes
+complete files. The coordinator checks the expected file hash and the
+paths I authorized before writing. My test command runs against a
+separate copy.</p>
+<p>There are real trade-offs. Complete files cost more context. The
+restricted environment excludes installed project dependencies and large
+source trees. The network remains accessible. The live provider
+integrations still need field testing. I use manual handoffs when those
+limits matter.</p>
+<h2 id="what-i-would-like-to-learn-from-other-builders">What I would
+like to learn from other builders</h2>
+<p>Try the demo, then try the read-only <code>loopsail rescue</code>
+command on a small project you know well. See if its suggestions match
+the work you would do first.</p>
+<p>The most useful feedback is a concrete example. Which step made you
+open the source to figure out what to do next? Which check would you add
+before trusting the application? A small reproduction without personal
+data is enough.</p>
+<p>If you want a smaller starting point, run
+<code>loopsail create hours timesheet</code> with Python 3 installed.
+The same loop checks a CSV utility in a completely different
+language.</p>
+</article></main></body></html>
