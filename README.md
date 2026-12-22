@@ -1,105 +1,204 @@
 # LoopSail
 
-**Give a coding assistant a task. Get an explanation of what passed, what failed and what still needs your decision.**
+[![Developer preview](https://img.shields.io/badge/status-developer%20preview-0f766e?style=flat-square)](IMPLEMENTATION_PLAN.md)
+[![Node.js 20+](https://img.shields.io/badge/Node.js-20%2B-1e3a5f?style=flat-square)](#get-started)
+[![Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-92400e?style=flat-square)](LICENSE)
 
-LoopSail is a local, open-source CLI that walks a project through planning, implementation, checks, review and repair. You can work manually, run a trusted script or try managed roles with one coding assistant. Keep the application and its tests when you remove LoopSail.
+**Know what passed before you ship.**
 
-[Try the examples](#try-a-real-project) · [Commands](docs/WORKFLOW.md) · [Assistant setup](docs/PROVIDERS.md) · [Safety](SECURITY.md) · [Roadmap](IMPLEMENTATION_PLAN.md)
+A development workflow for people building software with coding assistants.
 
-## Try a real project
+You start with an idea. A few prompts later, files are everywhere, tests are missing, and a new chat means explaining the project all over again. The hard part is figuring out whether the software actually works.
 
-You need Node.js 20+ and npm. Download the installer from the project's releases if available. From the download directory run
+I built LoopSail to give that process some structure. It helps you plan a project, build it one task at a time, run real checks, review the result and fix what breaks. The workflow history stays in your project, so you can pick up where you left off.
 
-```sh
-npm install -g ./loopsail.tgz
+**[Download LoopSail](../../releases)** · [Get started](#get-started) · [Run the demo](#see-the-loop-in-action) · [Assistant setup](#bring-your-own-coding-assistant) · [Contributing](CONTRIBUTING.md)
+
+## See the loop in action
+
+Try building a small expense tracker. The first implementation deliberately contains a bug. The API accepts a zero-value expense even though the frontend refuses it.
+
+```bash
 loopsail create ledger pocket
 cd pocket
-loopsail report
 loopsail verify
 node start.mjs
 ```
 
-Open [Pocket Ledger](http://127.0.0.1:4173) and create a disposable account. Add an expense, sign out, then open a second account. The two users should see different records. Stop with Ctrl+C. This is a local teaching app with in-memory data.
+Open [localhost:4173](http://127.0.0.1:4173) to use the finished app.
 
-**Expect a deliberate failure.** The offline recipe first accepts an invalid amount. A real HTTP test rejects it. A scripted repair fixes the validation, then a scripted review catches missing instructions. Open `.loopsail-kit/report.html` to see the sequence. No model or cloud account is used. These recipes reproduce known projects from included source. They demonstrate the runner without claiming AI-generated results.
+During the build, you will see output like this (shortened from an actual run):
 
-From a source checkout, use `npm install -g .` in the folder containing package.json. Keep the checkout if npm links it. Alternatively, run `node bin/loopsail.mjs create ledger pocket`. For a one-off demo without global installation, try `npx --yes ./loopsail.tgz create ledger pocket`. Use a fresh target each time. The public registry name has not been reserved or published by this project.
+```text
+Step 4/30  | check  | local checks
+Checking node checks.mjs
+Check failed. node checks.mjs failed (exit 1).
+201 !== 400
 
-| Command from a parent directory | Result | Try it |
-|---|---|---|
-| `loopsail create ledger pocket` | Expense tracker with separate HTTP API and frontend | `cd pocket` then `node start.mjs` |
-| `loopsail create queue tickets` | Local task API with validation and completion | `cd tickets` then `node api.mjs` and open [tasks](http://127.0.0.1:4180/tasks) |
-| `loopsail create hours timesheet` | Python timesheet summarizer | `cd timesheet` then `python3 hours.py sample.csv` |
-| `loopsail demo tiny --lang c` | C slug helper with two repairs | Requires a Unix-style cc toolchain. Try js or python as well. |
+Step 5/30  | fix    | offline recipe
+Step 6/30  | check  | local checks
+Step 7/30  | review | offline recipe
+...
+Step 14/30 | final  | local checks
+READY | Pocket Ledger
+```
 
-## Start your own project
+The test catches the bug, the workflow returns to the implementation, and the same check runs again. A later review catches incomplete startup instructions. Open `.loopsail-kit/report.html` to see the full history.
 
-In a new directory or a trusted working copy, run
+> [!TIP]
+> You can try the entire workflow offline. No AI account or API key is needed. The demo uses bundled code and scripted repairs, with real HTTP tests. Pocket Ledger stores data temporarily.
 
-```sh
+## Get started
+
+You need Node.js 20+ and npm.
+
+### Install from GitHub Releases
+
+Open [GitHub Releases](../../releases), choose the release you want, and download `loopsail.tgz` under **Assets**. Open a terminal in your download folder and run
+
+```bash
+npm install -g ./loopsail.tgz
+```
+
+### Install from source
+
+Run this inside the LoopSail repository.
+
+```bash
+npm install -g .
+```
+
+Keep the checkout if npm links the package. You can also use `node bin/loopsail.mjs` directly from the source.
+
+Check that everything is working.
+
+```bash
+loopsail --help
+```
+
+## Your first project
+
+```bash
+mkdir my-project
+cd my-project
 loopsail install
 loopsail start
 ```
 
-1. Choose one assistant or manual mode. Installation writes instructions for that choice and preserves existing files. It does not install or sign into a third-party assistant.
-2. Describe your idea and choose who will work on it. Take the short route or customize repositories, stack, design, access, hosting and reviews. Press q to pause or b to go back at a choice.
-3. Read the proposed tasks with `loopsail next`. Web and mobile projects get a static design sample. Use `loopsail preview dark` to compare. Approve with `loopsail approve`, or request another plan with `loopsail revise "Explain what should change"`.
-4. Follow `loopsail next` to work by hand. For automated execution, use [the managed guide](docs/PROVIDERS.md). Installing instructions alone does not run a model or grant permissions.
-5. Check the result with `loopsail dashboard`. View a compact, shareable plan with `loopsail share`. Inspect it before publishing.
+Choose your coding assistant and describe what you want to build. LoopSail walks you through the decisions that matter to your project, including team size, technical choices, data access, architecture and design. Take the short route for suggested defaults, or customize the settings yourself.
 
-The questionnaire creates a rule-based starting plan. Choosing an automation preference records intent. Running an external assistant always requires an explicit command.
+Review the proposed plan.
 
-### Example of a manual cycle
-
-Start from an empty folder. This example asks you to create an actual file and then checks its contents.
-
-```sh
-loopsail start "Write a welcome message" --type cli --check "node -e 'if(!require(\"fs\").readFileSync(\"welcome.txt\",\"utf8\").includes(\"Hello\"))process.exit(1)'"
+```bash
+loopsail next
 loopsail approve
-echo Hello > welcome.txt
-loopsail done "Created welcome.txt"
-loopsail check
-loopsail done "Read the greeting and verified the expected text"
-loopsail check
-loopsail verify
 ```
 
-The example uses a POSIX shell. For a real project, supply its test script or build command. You can register multiple commands by repeating `--check`. Pick commands you trust.
+Open your coding assistant in the project folder and ask it to follow the installed LoopSail instructions. If you already have instruction files, review `loopsail instructions` and integrate them yourself.
 
-## Where the loop stops
+Follow `loopsail next` throughout development. When a task reaches the check stage, run `loopsail check` with your trusted project tests.
+
+## How it works
 
 ```mermaid
 flowchart TD
-  A["Approve the plan"] --> B["Implement one task"]
-  B --> C{"Checks pass?"}
-  C -->|No| D["Repair with feedback"]
-  D --> C
-  C -->|Yes| E{"Review accepted?"}
-  E -->|No| D
-  E -->|Yes| F{"More tasks?"}
-  F -->|Yes| B
-  F -->|No| G{"Final checks pass?"}
-  G -->|No| D
-  G -->|Yes| H["Ready for operator review"]
+    A["Idea and onboarding"] --> B["Plan and approve"]
+    B --> C["Implement a task"]
+    C --> D{"Checks pass?"}
+    D -->|No| E["Repair"]
+    E --> D
+    D -->|Yes| F{"Review accepted?"}
+    F -->|No| E
+    F -->|Yes| G{"More tasks?"}
+    G -->|Yes| C
+    G -->|No| H{"Final checks pass?"}
+    H -->|No| E
+    H -->|Yes| I["Ready for release review"]
+
+    classDef setup fill:#e0eaf5,stroke:#1e3a5f,color:#142b45,stroke-width:1.5px;
+    classDef build fill:#d6f0eb,stroke:#0f766e,color:#0b453e,stroke-width:1.5px;
+    classDef check fill:#eff4f9,stroke:#64748b,color:#1e293b,stroke-width:1.5px;
+    classDef repair fill:#ffedd5,stroke:#b45309,color:#78350f,stroke-width:1.5px;
+    classDef ready fill:#0f766e,stroke:#0b5b54,color:#ffffff,stroke-width:2px;
+    class A,B setup;
+    class C build;
+    class D,F,G,H check;
+    class E repair;
+    class I ready;
 ```
 
-A missing answer, stale files, process timeout or exhausted repair budget pauses the loop. Each run has a step limit. A completed workflow describes the configured checks. It does not certify security or deploy anything to production.
+The workflow pauses on missing information, failed checks that exceed the repair budget, or changes that invalidate earlier results. You can resume the same project in another session.
 
-## Useful commands in an existing project
+### What comes with it
 
-| Command | What it does |
-|---|---|
-| `loopsail rescue` | Read-only inventory of potential problems, ordered by severity |
-| `loopsail clean` | Preview duplicate files, unfinished work, suspicious assertions and whitespace |
-| `loopsail audit` | Flag potential credential literals without printing their values |
-| `loopsail context --json` | Check included file hashes, exclusions and the project revision |
-| `loopsail team claim --id T1 --owner sam` | Reserve a local task across linked Git worktrees |
-| `loopsail deploy frontend` | Preview a local copy of a verified component. Add `--yes` to stage it |
-| `loopsail benchmark` | Run all three scripted examples with timings and repair counts. Requires Python 3 |
-| `loopsail --help` | List commands and common flags |
+- **Guided setup.** Make architecture, stack and design choices with recommendations along the way.
+- **Project memory.** Keep task progress, decisions and test evidence in local project state. Check whether the current files still match the last verified result.
+- **One assistant, several roles.** The experimental managed runner uses separate development, QA, security and review turns from the selected provider.
+- **Existing codebases.** Rescue inspects a project. Clean flags duplication, unfinished work and other basic quality issues. Audit flags potential credential literals.
+- **Team projects.** Reserve tasks across local Git worktrees and track component revisions.
+- **Full-stack projects.** Preview frontend themes and stage verified frontend and backend components separately.
 
-## Compatibility and trust
+The CLI is written in JavaScript, but your project can use its own language and test commands.
 
-The portable path works with ordinary project commands and manual handoffs. The managed runner currently needs Linux, functional Bubblewrap, a small self-contained project and a compatible assistant or a local worker. Live assistant compatibility is experimental. Keep secrets and private information out of project inputs. A trusted driver runs as your account. Read [SECURITY.md](SECURITY.md) before running automation.
+## Bring your own coding assistant
 
-See [the workflow reference](docs/WORKFLOW.md), [driver contract](docs/DRIVERS.md), [project walkthroughs](docs/EXAMPLES.md) and [contributor guide](CONTRIBUTING.md). Apache-2.0 licensed.
+| Assistant | Integration |
+| --- | --- |
+| Claude Code | Project instructions, skill file, experimental managed execution |
+| Codex | Project instructions, skill file, experimental managed execution |
+| Gemini CLI, OpenCode, Aider, GitHub Copilot | Instruction-file handoff |
+| Other assistants | Generic handoff or a custom worker |
+| Manual | No AI service needed |
+
+Installation adds project instructions for your choice. Install and authenticate your assistant separately.
+
+> [!IMPORTANT]
+> Managed execution currently requires Linux, Bubblewrap and a compatible small project. It checks full-file proposals against authorized paths and file hashes before writing. Live provider integration still needs field testing. See [provider setup and limits](docs/PROVIDERS.md) before enabling it.
+
+## A few things to try
+
+| Example | Command | What it builds |
+| --- | --- | --- |
+| Pocket Ledger | `loopsail create ledger pocket` | Expense tracker with a separate frontend and API |
+| Queue | `loopsail create queue tickets` | Task management HTTP API |
+| Hours | `loopsail create hours timesheet` | Python timesheet summarizer |
+
+Run each command from a parent directory using a fresh destination. Walk through each project in the [examples guide](docs/EXAMPLES.md), or run `loopsail benchmark` to reproduce all three offline examples (requires Python 3).
+
+### Commands worth remembering
+
+| Command | Use it to |
+| --- | --- |
+| `loopsail next` | Find your next task |
+| `loopsail check` | Run project checks |
+| `loopsail verify` | Verify completed work |
+| `loopsail report` | Read the development history |
+| `loopsail dashboard` | Generate a local HTML dashboard |
+| `loopsail rescue` | Inspect an existing codebase |
+| `loopsail clean` | Preview potential cleanup work |
+| `loopsail audit` | Flag potential credential literals |
+
+Read the [full command reference](docs/WORKFLOW.md) for automation, custom checks and team workflows.
+
+## Where the project stands
+
+LoopSail is a developer preview. The initial local release passed 57 automated tests. The three scripted examples also completed their repair and review cycles.
+
+Managed assistant compatibility across platforms, semantic code cleanup, remote team coordination and production deployment need more work. The managed runner has source and dependency limits, and automated checks cannot guarantee security. See the [roadmap](IMPLEMENTATION_PLAN.md) and [security policy](SECURITY.md).
+
+## Help shape LoopSail
+
+Try it on a small project you already know. If a command is confusing, a check misses a bug, or the workflow gets in your way, open an issue with a small example and the command you ran. Leave out personal data and credentials.
+
+To test a contribution from a source checkout:
+
+```bash
+npm test
+npm run benchmark
+```
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) to get involved.
+
+If LoopSail helps you ship something, I'd love to see what you built.
+
+Licensed under [Apache 2.0](LICENSE).
