@@ -1,5 +1,7 @@
 # LoopSail
 
+<img src="docs/loopsail-logo.png" alt="LoopSail logo" width="180">
+
 [![Developer preview](https://img.shields.io/badge/status-developer%20preview-0f766e?style=flat-square)](IMPLEMENTATION_PLAN.md)
 [![Node.js 20+](https://img.shields.io/badge/Node.js-20%2B-1e3a5f?style=flat-square)](#get-started)
 [![Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-92400e?style=flat-square)](LICENSE)
