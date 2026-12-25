@@ -1,7 +1,7 @@
 import {planningInstructions, aiderPlanning} from './planning.mjs';
 
 // Each client supplies the model. Project commands carry instructions only.
-const description='Lead LoopSail discovery and turn requirements into an implementation plan for owner approval.';
+const description='Start or resume LoopSail in this chat through planning, explicit owner approval, implementation, checks and review.';
 const markdown='---\ndescription: '+description+'\n---\n'+planningInstructions+'\n';
 const skill=markdown.replace('---\n','---\nname: loopsail-start\n');
 const slash='/loopsail-start';

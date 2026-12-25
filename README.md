@@ -99,7 +99,11 @@ Choose a coding assistant or **Manual** with the arrow keys and press Enter. Con
 
 For example, tell the assistant "I need to track shared purchases and settle up at the end of the month." It asks about your users and constraints, drafts requirements, then proposes architecture, user journeys and testable stories grouped by epic. LoopSail saves the brief and plan locally. You can resume in a new session with the same skill.
 
-Review the plan in your terminal. To request changes, run `loopsail revise "Add offline entry"` and return to the assistant. When you accept the plan, run the approval command yourself.
+With command and file access, stay in the same assistant chat. Review the stories, then reply **Approve this plan and start the first story** or describe the changes you want. Confirm the feature branch and authorize the exact test command when asked. The assistant implements each story in the project folder, records a summary, runs checks, repairs failures and reviews the result. Its own review is a self-review. You still decide when to merge.
+
+To resume, say **Continue LoopSail from the saved stage**. An approved plan stays approved. To upgrade an older installation, run `loopsail configure` in the project, select the same assistant and restart its session.
+
+For Manual mode or a read-only assistant, review the plan with the first command below. Run the second only when satisfied. To request changes instead, use `loopsail revise "Add offline entry"`.
 
 ```bash
 loopsail next

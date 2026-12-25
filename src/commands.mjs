@@ -28,7 +28,7 @@ export const allowed = { ...routes,
   auto: ['agent','driver','reviewer','review-driver','max-steps','max-fixes','timeout','check'],
   new: ['pause-plan'], done: ['criterion','task'], check: ['check','manual','timeout'], verify: ['timeout'],
   demo: ['lang'], next: ['json'], handoff: ['json'], status: ['json'], report: ['json'], detect: ['json'],
-  prompt: [], instructions: [], connect: [], note: [], answer: [], approve: [], revise: [], reopen: [], fix: [], submit: [],
+  prompt: [], instructions: [], connect: [], note: [], answer: [], approve: ['revision'], revise: ['revision'], reopen: [], fix: [], submit: [],
 };
 
 const out=obj=>console.log(JSON.stringify(obj,null,2));

@@ -30,7 +30,7 @@ For the plan, copy the revision number from the latest request. This example ass
 }
 ```
 
-LoopSail assigns sequential task IDs and dependencies in story order. Revisions may include updated `requirements` with `summary` and `criteria`. A stale revision or malformed submission leaves saved work unchanged. The planning endpoint cannot configure executable checks, write source files or approve work. An operator must review the content for accuracy and run `loopsail approve`. This interface validates structure and workflow state, not the quality of a model's reasoning.
+LoopSail assigns sequential task IDs and dependencies in story order. Revisions may include updated `requirements` with `summary` and `criteria`. A stale revision or malformed submission leaves saved work unchanged. The planning endpoint cannot configure executable checks, write source files or approve work. The operator must review the plan. After explicit approval in chat, a command-capable assistant runs `loopsail approve --revision N` using the history revision from the reviewed `loopsail next --json` packet. Revision requests use `loopsail revise --revision N "feedback"`. Manual approval with `loopsail approve` remains available. This interface validates structure and workflow state, not the quality of a model's reasoning.
 
 ## External file handoff
 
