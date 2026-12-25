@@ -11,7 +11,9 @@ export function route(s,stale,action='status',prefix,from) {
   ensure(from===undefined || (batch && s && /^\d+$/.test(from) && Number(from)<=s.history.length),
     'Use --from with the starting revision of story or auto.');
   const window=batch && s ? runWindow(s,action,Number(from??s.history.length)) : undefined;
-  ensure((from!==undefined && window?.stopped) || valid.includes(action),'Action unavailable at '+(s?.stage??'start')+'. Try '+suggestions[0].command+'.');
+  const why=batch && !s?.checks.length ? ' Configure trusted automated checks first.' : '';
+  ensure((from!==undefined && window?.stopped) || valid.includes(action),
+    'Action unavailable at '+(s?.stage??'start')+'.'+why+' Try '+suggestions[0].command+'.');
   return {
     window, action, description:actions[action], recommended, valid, suggestions,
     revision:s?.history.length??0, stage:s?.stage??'new',

@@ -63,7 +63,8 @@ Options
   --criterion "text"          Acceptance criterion for a brief, repeatable
   --task "text"               Add a task when completing a plan, repeatable
   --pause-plan                Require manual plan confirmation at setup
-  --revision N                 Approve or revise only the reviewed loopsail next --json revision
+  --revision N                 Require the current loopsail next --json revision
+  --mode story|auto --from N   Guard an assistant step from starting revision N
   --manual "evidence"         Guided verification only, if no commands are configured
   --agent NAME                Install claude, codex, gemini, opencode, aider, copilot, generic, manual
   --scope PATH                Repeated exact file or folder for managed writes
@@ -232,6 +233,20 @@ async function main() {
   }
 
   return store.write(async s => {
+    // Check under the writer lock, before any mutation or test process.
+    if(opts.revision!==undefined) {
+      ensure(opts.revision===String(s.history.length), ['approve','revise'].includes(cmd)
+        ? 'Stale plan revision. Review loopsail next --json again and request fresh confirmation.'
+        : 'Stale workflow revision. Refresh loopsail next --json before continuing.');
+      if(cmd==='check' && s.checks.length) ensure(!opts.check,'Use the existing trusted checks.');
+    }
+    if(opts.mode!==undefined || opts.from!==undefined) {
+      ensure(['story','auto'].includes(opts.mode) && opts.from!==undefined && opts.revision!==undefined,
+        'Provide --mode story or auto with --from N and --revision N.');
+      const info=route(s,stale(s,root),opts.mode,null,opts.from);
+      ensure(!info.window.stopped,info.window.stopped);
+      ensure(!opts.manual && !opts.check,'Use the configured automated checks.');
+    }
     if (cmd === 'connect') {
       ensure(!['review','final','ready'].includes(s.stage), 'Connect before testing or reopen first.');
       return log('Created ' + connect(root, value).join(', '));
@@ -249,7 +264,9 @@ async function main() {
       }
       guard(s, fingerprint(store.root));
       log(branchGuide(store.root,s));
-      return log('PASS | ' + s.tasks.length + ' tasks | ' + runs.length + ' automated checks.\nNext: loopsail report');
+      const evidence=runs.length?'PASS':'MANUAL EVIDENCE ONLY';
+      const prefix=assistant && assistantPrefix(root);
+      return log(evidence+' | '+s.tasks.length+' tasks | '+runs.length+' automated checks.\nNext: '+(prefix||'loopsail')+' report');
     }
     if(pendingPlan(s) && ['done','submit','auto'].includes(cmd)) throw new Stop('Continue in your assistant with loopsail planning.');
     if (cmd === 'auto') {
@@ -268,10 +285,6 @@ async function main() {
     if(s.managed&&['done','submit','check'].includes(cmd))throw new Stop('Use loopsail run to preserve managed checks and roles.');
     if (s.blocker && cmd !== 'answer') throw new Stop('Answer the pending question with loopsail answer "your decision".');
     if (['review','final','ready'].includes(s.stage) && cmd !== 'reopen') guard(s, fingerprint(store.root));
-    if (opts.revision !== undefined) {
-      ensure(opts.revision === String(s.history.length),
-        'Stale plan revision. Review loopsail next --json again and request fresh confirmation.');
-    }
     switch (cmd) {
       case 'done': guided(s, value, opts); break;
       case 'approve': confirmation(s); break;

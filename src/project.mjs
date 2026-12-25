@@ -137,7 +137,10 @@ export async function install(root,cmd,o) {
   if(provider!=='manual'&&!locate(provider))console.log('CLI missing or custom. See docs/PROVIDERS.md for setup. Manual use is available.');
   console.log('  '+good('Setup complete')+'  /  '+names[provider]);
   if(!o.continueSetup) {
-    if(workflowDir(root)) console.log('Next: loopsail next');
+    if(workflowDir(root)) {
+      const prefix=assistantPrefix(root);
+      console.log(prefix?'Next: reopen the assistant and enter '+prefix:'Next: loopsail next');
+    }
     else if(provider==='manual' || read(root,'answers.json')) console.log('Next: loopsail start');
     else console.log(planningHandoff(root));
   }

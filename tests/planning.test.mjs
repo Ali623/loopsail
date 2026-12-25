@@ -254,3 +254,34 @@ test('assistant dashboard uses installed commands and never advances the project
   run(['approve']);
   assert.match(run(['assistant']),/Current story 1[\s\S]*\$loopsail build/);
 });
+
+test('locked assistant writes reject stale work and prevent story spillover', t=>{
+  const {run,install,submit,request,file}=fixture(t);
+  install('codex');
+  run(['start',brief.goal,'--check','node checks.mjs']);
+  submit({...brief,revision:request().example.revision});
+  submit({...plan,revision:request().example.revision});
+  run(['approve']);
+  const state=()=>JSON.parse(run(['next','--json']));
+  const rev=()=>String(state().revision);
+  const from=rev();
+  const mode=['--mode','story','--from',from];
+  const step=(...args)=>run([...args,...mode,'--revision',rev()]);
+  fs.writeFileSync(file('checks.mjs'),'console.log("checked")');
+  step('done','Implemented storage');
+  assert.match(run(['check','--revision',from],undefined,2),/Stale workflow/);
+  assert.match(run(['check','--check','node missing.mjs','--revision',rev()],undefined,2),/trusted checks/);
+  assert.equal(state().stage,'check');
+  step('check');
+  step('done','Reviewed storage');
+  assert.equal(state().taskNumber,2);
+  assert.match(run(['done','Skip second story',...mode,'--revision',rev()],undefined,2),/Story reviewed/);
+  assert.equal(state().stage,'build');
+  const batch=['--mode','auto','--from',rev()];
+  for(const args of [['done','Implemented listing'],['check'],['done','Reviewed listing'],['check']]){
+    run([...args,...batch,'--revision',rev()]);
+  }
+  assert.equal(state().stage,'ready');
+  assert.match(run(['verify','--revision',from],undefined,2),/Stale workflow/);
+  assert.match(run(['verify','--revision',rev()]),/PASS/);
+});
