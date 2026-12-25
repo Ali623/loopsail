@@ -32,12 +32,12 @@ const plan={stack:'Node and SQLite',architecture:'Store integer cents with an ow
 
 test('Claude discovery, saved PRD, stories, revision and operator approval',t=>{
   const {file,run,request,submit,install}=fixture(t);
-  assert.match(install('claude'),/\/loopsail-start/);
+  assert.match(install('claude'),/\/loopsail start/);
   const skill=fs.readFileSync(file('.claude/skills/loopsail-start/SKILL.md'),'utf8');
   assert.match(skill,/name: loopsail-start/);
   assert.match(skill,/loopsail planning -/);
-  assert.match(run(['start']),/\/loopsail-start/);
-  assert.match(run(['next']),/\/loopsail-start/);
+  assert.match(run(['start']),/\/loopsail start/);
+  assert.match(run(['next']),/\/loopsail start/);
   assert.equal(fs.existsSync(file('.loopsail')),false);
   assert.equal(request().example.revision,0);
   assert.match(submit({...brief,checks:['node bad.js']},2),/Unexpected planning field/);
@@ -79,7 +79,7 @@ test('Claude discovery, saved PRD, stories, revision and operator approval',t=>{
 test('Claude to Codex switch cleans owned skills, respects edited files and keeps trusted checks',t=>{
   const {file,run,install,request,submit}=fixture(t);
   install('claude');
-  assert.match(run(['configure','--agent','codex','--yes']),/\$loopsail-start/);
+  assert.match(run(['configure','--agent','codex','--yes']),/\$loopsail start/);
   assert.equal(fs.existsSync(file('.claude/skills/loopsail-start/SKILL.md')),false);
   const skill=file('.agents/skills/loopsail-start/SKILL.md');
   assert.match(fs.readFileSync(skill,'utf8'),/name: loopsail-start/);
@@ -97,7 +97,7 @@ test('instruction-only clients and collisions get a usable handoff and an offlin
   const {file,run,install}=fixture(t);
   assert.match(install('generic'),/start LoopSail planning/);
   fs.writeFileSync(file('CLAUDE.md'),'custom rules');
-  const dir=file('.claude/skills/loopsail-start');
+  const dir=file('.claude/skills/loopsail');
   fs.mkdirSync(dir,{recursive:true});
   fs.writeFileSync(path.join(dir,'SKILL.md'),'custom skill');
   assert.match(install('claude'),/loopsail instructions/);
@@ -141,20 +141,20 @@ test('native planning survives a new cycle without reusing the last design',t=>{
   assert.equal(pending.stage,'brief');
   assert.equal(pending.goal,'Export purchases');
   assert.equal(pending.previous,null);
-  assert.match(run(['next']),/\$loopsail-start/);
+  assert.match(run(['next']),/\$loopsail start/);
 });
 
 const integrations = [
-  ['gemini','.gemini/commands/loopsail-start.toml','/loopsail-start'],
-  ['opencode','.opencode/commands/loopsail-start.md','/loopsail-start'],
-  ['copilot','.github/skills/loopsail-start/SKILL.md','/loopsail-start'],
+  ['gemini','.gemini/commands/loopsail-start.toml','/loopsail start'],
+  ['opencode','.opencode/commands/loopsail-start.md','/loopsail start'],
+  ['copilot','.github/skills/loopsail-start/SKILL.md','/loopsail start'],
   ['aider','.aider.loopsail-start','/load .aider.loopsail-start']
 ];
 
 for (const [provider,entry,invoke] of integrations) {
   test(provider+' installs a planning shortcut and preserves user edits',t=>{
     const {file,run,install}=fixture(t);
-    const target=file(entry);
+    const target=file(provider==='aider'?entry:entry.replace('loopsail-start','loopsail'));
     run(['install','--agent',provider,'--dry-run']);
     assert.equal(fs.existsSync(target),false);
     assert.ok(install(provider).includes('In the assistant, enter '+invoke));
@@ -172,7 +172,7 @@ for (const [provider,entry,invoke] of integrations) {
       assert.match(lines[1],/^\/ask .*Never run shell commands/);
     } else {
       assert.match(body,/^---\n[\s\S]*description: .+\n---\n/);
-      if(provider==='copilot') assert.match(body,/name: loopsail-start\n/);
+      if(provider==='copilot') assert.match(body,/name: loopsail\n/);
       assert.doesNotMatch(body,/allowed-tools:|!\x60/);
     }
     assert.ok(run(['start']).includes(invoke));

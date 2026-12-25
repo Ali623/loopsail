@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { route } from '../src/assistant-router.mjs';
 import { pendingPlan } from '../src/planning.mjs';
 import { branchGuide } from '../src/branch.mjs';
 import { welcome } from '../src/guide.mjs';
@@ -21,6 +22,7 @@ import { demo } from '../src/demo.mjs';
 const version = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url))).version;
 const help = `LoopSail | A workflow for building software in any language
 
+  loopsail assistant [action]     Inspect a guided action without executing it
   loopsail guide                  Show the first-project flowchart
   loopsail install                Choose the assistant and install project instructions
   loopsail start                  Plan in your assistant or use --questionnaire
@@ -150,7 +152,7 @@ async function main() {
   if ((cmd==='auto'||opts.auto) && (opts.agent||opts.reviewer)){
     throw new Stop('Use loopsail run --agent NAME --scope DIR for managed single-provider execution. Initialize the goal first.');
   }
-  const inputCommands = ['init','new','done','submit','note','answer','revise','fix','demo','connect'];
+  const inputCommands = ['assistant','init','new','done','submit','note','answer','revise','fix','demo','connect'];
   ensure(!more.length && (!value || inputCommands.includes(cmd)), 'Unexpected arguments. Quote multi-word text.');
   const timeout = count(opts.timeout ?? 300, 'timeout', 1, 3600);
   if (cmd === 'instructions') return log(agreement);
@@ -166,6 +168,11 @@ async function main() {
   if(read(root,'transaction.json')?.active)throw new Stop('Recover the interrupted edit with loopsail recover --yes.');
   const provider=read(root,'install.json')?.provider;
   const assistant=provider && provider!=='manual';
+  if(cmd==='assistant') {
+    const s=store.present()?store.load():null;
+    const info=route(s,s && stale(s,root),value);
+    return json(info);
+  }
   function showNext(s,p) {
     if (assistant && pendingPlan(s) && !s.blocker && !s.managed) {
       return handoff({...p,next:planningHandoff(root,true)},store.root);
