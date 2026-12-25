@@ -79,7 +79,7 @@ Exit 0 = success, 1 = blocked or failed check, 2 = invalid input or setup.`;
 
 const str = { type: 'string' }, flag = { type: 'boolean' }, many = { type: 'string', multiple: true };
 const options = {
-  revision:str,questionnaire:flag,team:str,kind:str,type:str,mode:str,repos:str,architecture:str,theme:str,data:str,login:str,
+  from:str,revision:str,questionnaire:flag,team:str,kind:str,type:str,mode:str,repos:str,architecture:str,theme:str,data:str,login:str,
   hosting:str,review:str,ops:str,features:str,budget:str,scope:many,id:str,owner:str,path:str,
   contract:str,worker:str,yes:flag,apply:flag,'dry-run':flag,
   project: { ...str, short: 'C' }, help: { ...flag, short: 'h' }, version: flag,
@@ -172,7 +172,7 @@ async function main() {
   if(cmd==='assistant') {
     const s=store.present()?store.load():null;
     const changed=s && stale(s,root);
-    const info=route(s,changed,value,assistantPrefix(root));
+    const info=route(s,changed,value,assistantPrefix(root),opts.from);
     if(opts.json) return json(info);
     return log(dashboardText(info,s,branchGuide(root,{...s,stale:changed})));
   }

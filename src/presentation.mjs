@@ -2,6 +2,7 @@ import {progress} from './guide.mjs';
 
 export function dashboardText(info,s,branch) {
   const lines=['LoopSail  /  '+(s?.goal??'New project')];
+  if(info.window) lines.push('Mode  '+info.window.mode+'  |  '+(info.window.stopped??'Starting revision '+info.window.from));
   if(s) {
     lines.push(progress(s.stage),'Stage  '+s.stage+'  |  Revision '+info.revision);
     const total=s.tasks.length;

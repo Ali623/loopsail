@@ -27,7 +27,7 @@ export const allowed = { ...routes,
   init: ['stack','check','auto','pause-plan','agent','driver','reviewer','review-driver','max-steps','max-fixes','timeout'],
   auto: ['agent','driver','reviewer','review-driver','max-steps','max-fixes','timeout','check'],
   new: ['pause-plan'], done: ['criterion','task'], check: ['check','manual','timeout'], verify: ['timeout'],
-  assistant: ['json'], demo: ['lang'], next: ['json'], handoff: ['json'], status: ['json'], report: ['json'], detect: ['json'],
+  assistant: ['json','from'], demo: ['lang'], next: ['json'], handoff: ['json'], status: ['json'], report: ['json'], detect: ['json'],
   prompt: [], instructions: [], connect: [], note: [], answer: [], approve: ['revision'], revise: ['revision'], reopen: [], fix: [], submit: [],
 };
 
