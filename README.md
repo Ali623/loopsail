@@ -86,9 +86,18 @@ cd my-project
 loopsail
 ```
 
-Use the arrow keys or a number, then press Enter to select your coding assistant or **Manual**. Confirm the settings and describe what you want to build. Run `loopsail guide` anytime to see the flowchart again. LoopSail walks you through the decisions that matter to your project, including team size, technical choices, data access, architecture and design. Take the short route for suggested defaults, or customize the settings yourself.
+Choose a coding assistant or **Manual** with the arrow keys and press Enter. Confirm the files LoopSail proposes to install.
 
-Review the proposed plan.
+| Your choice | Where to describe your idea |
+| --- | --- |
+| Claude Code | Open `claude` in the project folder and enter `/loopsail-start` |
+| Codex | Open `codex` in the project folder and enter `$loopsail-start` |
+| Other assistants | Open your assistant and ask it to read the installed instructions and start LoopSail planning |
+| Manual | Continue in the terminal with the offline questionnaire |
+
+For example, tell the assistant "I need to track shared purchases and settle up at the end of the month." It asks about your users and constraints, drafts requirements, then proposes architecture, user journeys and testable stories grouped by epic. LoopSail saves the brief and plan locally. You can resume in a new session with the same skill.
+
+Review the plan in your terminal. To request changes, run `loopsail revise "Add offline entry"` and return to the assistant. When you accept the plan, run the approval command yourself.
 
 ```bash
 loopsail next
@@ -150,13 +159,13 @@ The CLI is written in JavaScript, but your project can use its own language and 
 
 | Assistant | Integration |
 | --- | --- |
-| Claude Code | Project instructions, skill file, experimental managed execution |
-| Codex | Project instructions, skill file, experimental managed execution |
+| Claude Code | Project instructions, `/loopsail-start` planning skill, experimental managed execution |
+| Codex | Project instructions, `$loopsail-start` planning skill, experimental managed execution |
 | Gemini CLI, OpenCode, Aider, GitHub Copilot | Instruction-file handoff |
 | Other assistants | Generic handoff or a custom worker |
 | Manual | No AI service needed |
 
-Installation adds project instructions for your choice. Install and authenticate your assistant separately.
+Install and authenticate your assistant separately. For an existing installation, run `loopsail configure` to refresh unmodified files. See [assistant setup](docs/PROVIDERS.md) if the skill is unavailable. Use `loopsail start --questionnaire` for offline planning in a fresh project.
 
 > [!IMPORTANT]
 > Managed execution currently requires Linux, Bubblewrap and a compatible small project. It checks full-file proposals against authorized paths and file hashes before writing. Live provider integration still needs field testing. See [provider setup and limits](docs/PROVIDERS.md) before enabling it.
@@ -189,7 +198,7 @@ Read the [full command reference](docs/WORKFLOW.md) for automation, custom check
 
 ## Where the project stands
 
-LoopSail is a developer preview. The initial local release passed 57 automated tests. The three scripted examples also completed their repair and review cycles.
+LoopSail is a developer preview. The offline examples exercise repair and review cycles. Live planning quality depends on your assistant and the requirements you provide.
 
 Managed assistant compatibility across platforms, semantic code cleanup, remote team coordination and production deployment need more work. The managed runner has source and dependency limits, and automated checks cannot guarantee security. See the [roadmap](https://github.com/Ali623/loopsail/blob/main/IMPLEMENTATION_PLAN.md) and [security policy](SECURITY.md).
 

@@ -1,3 +1,4 @@
+import {planningInstructions} from './planning.mjs';
 import {welcome} from './guide.mjs';
 import {workflowDir} from './store.mjs';
 import fs from 'node:fs';
@@ -67,8 +68,9 @@ export function diagnostics(root) {
     mode:exe&&['claude','codex'].includes(provider)&&process.platform==='linux'&&exists('/usr/bin/bwrap')?'managed candidate, run checks before use':'manual or file handoff'};
 }
 const skillPaths={claude:'.claude/skills/loopsail/SKILL.md',codex:'.agents/skills/loopsail/SKILL.md'};
+const planningPaths={claude:'.claude/skills/loopsail-start/SKILL.md',codex:'.agents/skills/loopsail-start/SKILL.md'};
 function target(root,name,make=false) {
-  ensure([...Object.values(bridges),...Object.values(skillPaths)].includes(name),'Unknown managed file.');
+  ensure([...Object.values(bridges),...Object.values(skillPaths),...Object.values(planningPaths)].includes(name),'Unknown managed file.');
   let d=root;
   for(const part of name.split('/').slice(0,-1)){
     d=path.join(d,part);
@@ -85,7 +87,7 @@ export async function install(root,cmd,o) {
   let provider=o.agent;
   if(cmd==='uninstall') provider='manual';
   else if(!provider) {
-    console.log(heading('Project setup','01 / Assistant')+'\n  '+root);
+    console.log(heading('Project setup','01 / Assistant').trimStart()+'\n  '+root);
     const items=Object.entries(names).map(([key,label])=>[key,(label.padEnd(20)+
       (key==='manual'?'No AI account needed':locate(key)?'Detected':'')).trimEnd()]);
     provider=await dialog((_,pick)=>pick('How would you like to work?',items,'',false,
@@ -97,6 +99,9 @@ export async function install(root,cmd,o) {
   if(provider!=='manual'){
     content[bridges[provider]]=agreement;
     if(skillPaths[provider]) content[skillPaths[provider]]='---\nname: loopsail\ndescription: Start or resume the LoopSail project workflow, inspect status and guide the next approved task.\n---\n'+agreement;
+  }
+  if(planningPaths[provider]) {
+    content[planningPaths[provider]]='---\nname: loopsail-start\ndescription: Lead LoopSail discovery and turn requirements into an implementation plan for owner approval.\n---\n'+planningInstructions+'\n';
   }
   const ops=[],files={};
   for(const name of new Set([...Object.keys(prev.files),...Object.keys(content)])){
@@ -132,6 +137,35 @@ export async function install(root,cmd,o) {
   save(root,'roles.json',roles);
   if(provider!=='manual'&&!locate(provider))console.log('CLI missing or custom. See docs/PROVIDERS.md for setup. Manual use is available.');
   console.log('  '+good('Setup complete')+'  /  '+names[provider]);
-  if(!o.continueSetup) console.log(workflowDir(root)?'Next: loopsail next':'Next: loopsail start');
+  if(!o.continueSetup) {
+    if(workflowDir(root)) console.log('Next: loopsail next');
+    else if(provider==='manual' || read(root,'answers.json')) console.log('Next: loopsail start');
+    else console.log(planningHandoff(root));
+  }
   return true;
+}
+
+export function planningHandoff(root, resume=false) {
+  const {provider,files}=read(root,'install.json',{});
+  ensure(Object.hasOwn(names,provider) && provider!=='manual','Select an assistant with loopsail configure.');
+  function installed(file) {
+    if(!file || !files?.[file]) return false;
+    const p=target(root,file);
+    if (!exists(p)) return false;
+    const body=fs.readFileSync(p,'utf8');
+    return digest(body)===files[file] && body.includes(planningInstructions);
+  }
+  const lines=[heading('Plan with '+names[provider]),'  Open '+names[provider]+' in '+root];
+  if(provider==='claude' || provider==='codex') lines.push('  Launch from this folder: '+provider);
+  if(installed(planningPaths[provider])) {
+    lines.push('  In the assistant, enter '+gold(provider==='claude'?'/loopsail-start':'$loopsail-start'));
+  } else if(installed(bridges[provider])) {
+    lines.push('  Ask: Read '+bridges[provider]+' and start LoopSail planning with me.');
+  } else {
+    lines.push('  Run loopsail configure to refresh owned files. If instructions conflict, share the planning section from loopsail instructions.');
+  }
+  if(resume) lines.push('  Continue from the saved goal and feedback. Review the plan with loopsail next.');
+  else lines.push('  Describe your idea there. Review the saved plan with loopsail next before approving.',
+    '  For the offline questionnaire, run loopsail start --questionnaire.');
+  return lines.join('\n');
 }

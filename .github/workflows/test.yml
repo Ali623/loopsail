@@ -31,6 +31,14 @@ jobs:
           if ($IsWindows) { $cli += '.cmd' }
           & $cli guide
           & $cli -C "$dest/setup" install --agent manual --yes
+          & $cli -C "$dest/native" install --agent claude --yes
+          if (!(Test-Path -LiteralPath "$dest/native/.claude/skills/loopsail-start/SKILL.md")) {
+            throw 'Planning skill missing from installed project'
+          }
+          $request = & $cli -C "$dest/native" planning | ConvertFrom-Json
+          if ($request.stage -ne 'brief' -or $request.example.revision -ne 0) {
+            throw 'Unexpected first planning request'
+          }
           & $cli demo "$dest/demo"
           & $cli -C "$dest/demo" verify
       - run: node bin/loopsail.mjs demo js-sample

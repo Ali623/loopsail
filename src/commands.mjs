@@ -1,3 +1,4 @@
+import {planning,pendingPlan} from './planning.mjs';
 import {branchGuide} from './branch.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,7 +18,7 @@ import {record,reopen} from './workflow.mjs';
 
 export const routes={
  install:['agent','yes','dry-run'],configure:['agent','yes','dry-run'],uninstall:['yes','dry-run'],doctor:['json'],
- start:['team','kind','type','mode','repos','architecture','theme','data','login','hosting','review','ops','features','budget','stack','check'],
+ planning:[],start:['questionnaire','team','kind','type','mode','repos','architecture','theme','data','login','hosting','review','ops','features','budget','stack','check'],
  preview:[],context:['json'],clean:['json','apply','yes','check','timeout'],audit:['json'],rescue:['json','check','timeout'],dashboard:[],
  create:[],benchmark:['json'],recover:['yes'],rollback:['yes'],apply:['scope','yes'],run:['agent','worker','scope','check','max-fixes','max-steps','timeout'],
  monitor:[],team:['id','owner'],workspace:['path','id','contract'],deploy:['yes'],share:[],alert:[],plan:[],review:[],sync:[],unlock:['yes']
@@ -92,6 +93,7 @@ export async function extended(root,cmd,value,extra,o){
     return o.json?out(doc):console.log(displayScan(doc));
   }
   const store=new Store(root);
+  if(cmd==='planning') return out(await planning(store,value));
   if(cmd==='unlock'){
     const st=fs.lstatSync(store.lock);
     ensure(st.isFile()&&o.yes,'Confirm removal of a stale local lock with --yes.');
@@ -152,6 +154,7 @@ export async function extended(root,cmd,value,extra,o){
     const provider=o.worker?'local':o.agent||chosen;
     const worker=managedWorker(provider,o.worker?path.resolve(root,o.worker):null);
     return store.write(async s=>{
+      ensure(!pendingPlan(s),'Finish assistant planning and approve first. See loopsail next.');
       if(o.check){
         ensure(!['ready','review','final'].includes(s.stage),'Reopen before changing checks.');
         s.checks=o.check.map(argv);record(s,'checks-set',JSON.stringify(s.checks));
@@ -172,6 +175,7 @@ export async function extended(root,cmd,value,extra,o){
   const s=store.load();
   if(cmd==='dashboard')return console.log('Open '+page(root,'report.html',dashboard(s,!!s.verification&&s.verification.fingerprint!==fingerprint(root))));
   if(cmd==='deploy')return out(stage(store,s,value,o));
+  if(cmd==='plan' && s.planDetails) return out({...share(s),brief:s.brief,stack:s.stack,details:s.planDetails});
   if(['share','plan'].includes(cmd))return out(share(s));
   if(cmd==='review')return out({stage:s.stage,task:s.tasks[s.index],lastCheck:s.verification,alerts:s.alerts,inspection:scan(root,'rescue')});
   throw new Error('Unsupported command');

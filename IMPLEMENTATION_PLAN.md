@@ -5,7 +5,7 @@ This file supersedes the earlier concept roadmap for this checkout. The command 
 | Capability | Delivered here | Still needs validation or development |
 |---|---|---|
 | Installation | One assistant chooser, detector, managed instruction files, role manifest, switch and uninstall | Live discovery across clients, public registry publication |
-| Onboarding | First-run flowchart, resumable questionnaires, approval, task guidance and visual samples | Expert evaluation across more domains, personalized visual generation and stack compatibility |
+| Onboarding | First-run flowchart, native planning skills, validated brief and story submissions, offline questionnaires and owner approval | Live skill discovery and plan quality across clients, personalized visual generation and stack compatibility |
 | Execution | Manual tasks, real checks, review repair loops, checkpoints, controlled complete-file writes, isolated worker fixture | Live Claude and Codex calls, other native workers, broader OS isolation and dependency support |
 | Context | Read eligible files, record hashes, restore stale states, stop on input limits | Incremental indexing and large-repository summaries |
 | Quality | Clean preview and whitespace repair, Rescue baseline, narrow credential audit | Semantic refactoring, dependency and licence tooling, general security assessment |

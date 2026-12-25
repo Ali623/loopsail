@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { pendingPlan } from '../src/planning.mjs';
 import { branchGuide } from '../src/branch.mjs';
 import { welcome } from '../src/guide.mjs';
 import fs from 'node:fs';
@@ -14,7 +15,7 @@ import { checks, driver, parseResponse } from '../src/process.mjs';
 import { auto, testStage } from '../src/runner.mjs';
 import { allowed, routes, extended } from '../src/commands.mjs';
 import { confinedChecks } from '../src/managed.mjs';
-import { read } from '../src/project.mjs';
+import { read, planningHandoff } from '../src/project.mjs';
 import { demo } from '../src/demo.mjs';
 
 const version = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url))).version;
@@ -22,7 +23,8 @@ const help = `LoopSail | A workflow for building software in any language
 
   loopsail guide                  Show the first-project flowchart
   loopsail install                Choose the assistant and install project instructions
-  loopsail start                  Guided questionnaire, theme and approval
+  loopsail start                  Plan in your assistant or use --questionnaire
+  loopsail planning [FILE|-]     Inspect planning stage or submit structured JSON
   loopsail create ledger DIR      Runnable offline project (also queue and hours)
   loopsail run --scope src        Managed roles, Linux + Bubblewrap + configured CLI
   loopsail clean | rescue | audit Inspect the project without editing it
@@ -73,7 +75,7 @@ Exit 0 = success, 1 = blocked or failed check, 2 = invalid input or setup.`;
 
 const str = { type: 'string' }, flag = { type: 'boolean' }, many = { type: 'string', multiple: true };
 const options = {
-  team:str,kind:str,type:str,mode:str,repos:str,architecture:str,theme:str,data:str,login:str,
+  questionnaire:flag,team:str,kind:str,type:str,mode:str,repos:str,architecture:str,theme:str,data:str,login:str,
   hosting:str,review:str,ops:str,features:str,budget:str,scope:many,id:str,owner:str,path:str,
   contract:str,worker:str,yes:flag,apply:flag,'dry-run':flag,
   project: { ...str, short: 'C' }, help: { ...flag, short: 'h' }, version: flag,
@@ -159,6 +161,15 @@ async function main() {
   }
   const store = new Store(root);
   if(read(root,'transaction.json')?.active)throw new Stop('Recover the interrupted edit with loopsail recover --yes.');
+  const provider=read(root,'install.json')?.provider;
+  const assistant=provider && provider!=='manual';
+  function showNext(s,p) {
+    if (assistant && pendingPlan(s) && !s.blocker && !s.managed) {
+      return handoff({...p,next:planningHandoff(root,true)},store.root);
+    }
+    return handoff(p,store.root);
+  }
+  if(cmd==='next' && !store.present() && assistant && !opts.json) return log(planningHandoff(root));
   if (cmd === 'init') {
     ensure(!store.present(), 'This folder already has project data. Run loopsail next to inspect it.');
     if (!opts.auto) {
@@ -185,7 +196,7 @@ async function main() {
       if (p.stale || p.blocker || !p.replyExample) throw new Stop('A local action is due. See loopsail next.');
       return log(prompt(p));
     }
-    return log(cmd === 'status' ? status(p) : handoff(p,store.root));
+    return log(cmd === 'status' ? status(p) : showNext(s,p));
   }
 
   return store.write(async s => {
@@ -208,6 +219,7 @@ async function main() {
       log(branchGuide(store.root,s));
       return log('PASS | ' + s.tasks.length + ' tasks | ' + runs.length + ' automated checks.\nNext: loopsail report');
     }
+    if(pendingPlan(s) && ['done','submit','auto'].includes(cmd)) throw new Stop('Continue in your assistant with loopsail planning.');
     if (cmd === 'auto') {
       ensure(!s.managed,'This cycle uses managed execution. Use loopsail run.');
       const config = automation(opts, timeout);
@@ -227,7 +239,10 @@ async function main() {
     switch (cmd) {
       case 'done': guided(s, value, opts); break;
       case 'approve': confirmation(s); break;
-      case 'revise': confirmation(s, string(value, 'Feedback')); break;
+      case 'revise':
+        confirmation(s, string(value, 'Feedback'));
+        if (assistant && s.profile && !s.managed) s.assistantPlanning=true;
+        break;
       case 'submit': {
         const reply = parseResponse(fs.readFileSync(value ? path.resolve(root, value) : 0, 'utf8'));
         ensure(!['files','patch','diff'].some(key => Object.hasOwn(reply,key)),
@@ -248,7 +263,8 @@ async function main() {
         break;
       case 'new':
         newCycle(s, value);
-        delete s.profile; delete s.managed;
+        delete s.profile; delete s.managed; delete s.planDetails; delete s.assistantPlanning;
+        if(assistant) { s.confirm=true; s.assistantPlanning=true; }
         if (opts['pause-plan']) s.confirm = true;
         break;
       case 'reopen': reopen(s, 'Operator requested a fresh check and review.'); break;
@@ -263,7 +279,7 @@ async function main() {
       }
     }
     store.save(s);
-    log(handoff(packet(s),store.root));
+    log(showNext(s,packet(s)));
     if (cmd === 'check' && s.stage === 'fix') process.exitCode = 1;
   });
 }

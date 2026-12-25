@@ -1,6 +1,6 @@
 import {welcome} from './guide.mjs';
 import {dialog,heading,gold} from './terminal.mjs';
-import {read,save,page} from './project.mjs';
+import {read,save,page,planningHandoff} from './project.mjs';
 import {detect} from './stack.mjs';
 import {create,result} from './workflow.mjs';
 import {argv,ensure,string} from './util.mjs';
@@ -107,7 +107,19 @@ async function collect(root,det){
 export async function onboard(store,goal,o){
   const root=store.root, det=detect(root);
   ensure(!store.present(),'Use loopsail next to resume, or loopsail new after completion.');
-  if(!read(root,'install.json')&&!read(root,'answers.json')) console.log(welcome);
+  const provider=read(root,'install.json')?.provider;
+  const saved=read(root,'answers.json');
+  if(!provider && !saved) console.log(welcome);
+  const preset=Object.keys(o).some(k=>!['project','check','stack','questionnaire'].includes(k));
+  if(provider && provider!=='manual' && !o.questionnaire && !preset && (goal || !saved)) {
+    const instructions=planningHandoff(root,Boolean(goal));
+    if(goal) {
+      const state=create(goal,o.stack||det.stack.join(', ')||'To be decided',o.check||[],true);
+      state.assistantPlanning=true;
+      store.init(state);
+    } else ensure(!o.check && !o.stack,'Give a goal with --check or --stack.');
+    return console.log(instructions);
+  }
   const input=goal?{...o,goal}:await collect(root,det);
   if(!input)return console.log('Answers saved. Next: loopsail start');
   const a={goal:string(input.goal,'Goal')};

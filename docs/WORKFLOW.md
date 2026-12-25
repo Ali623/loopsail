@@ -5,6 +5,10 @@ Commands operate in the current folder. Use `loopsail -C "path to project" next`
 | Need | Command |
 |---|---|
 | Start or resume interactively | `loopsail` |
+| See the assistant handoff | `loopsail start` after choosing an assistant |
+| Use the offline wizard | `loopsail start --questionnaire` |
+| Inspect the assistant planning request | `loopsail planning` |
+| Read a completed plan as JSON | `loopsail plan` |
 | Discover common stack markers without running anything | `loopsail detect` |
 | Describe the goal and your preferences | `loopsail init "Goal" --stack "Any language" --check "command"` |
 | See the current role, evidence and next action | `loopsail next` or `loopsail handoff` |
@@ -102,12 +106,14 @@ Run `loopsail` in a project you already started. New projects store progress in 
 
 For one continuous setup, run `loopsail` in a fresh project folder and confirm the proposed settings. Use the arrow keys or a number to highlight an option, then press Enter. During the questionnaire, use `b` to go back or `q` to save and quit. Run `loopsail` again to resume. Narrow terminals use numbered prompts. Set `NO_COLOR=1` to disable color.
 
-To separate setup from planning, run `loopsail install` in the project directory and `loopsail start` for the questionnaire. Use `loopsail init` for the original, smaller goal and test-command workflow. If a workflow exists, running the CLI without arguments displays the next step.
+After choosing an assistant, open it in your project folder. Use [the planning skill or project instructions](PROVIDERS.md#plan-inside-your-assistant). Run `loopsail start "Goal"` to seed a brief with an optional `--stack` or trusted `--check`. The assistant continues from your saved goal. LoopSail requires your approval before implementation. The plan is stored in private workflow state.
 
-For automated setup use the following command and choose options from the table. The first argument is your goal. Quote text containing spaces. Projects created with start always wait for approval.
+To separate setup from planning, run `loopsail install` and then `loopsail start` to see the handoff. Manual mode and saved questionnaire sessions continue in the offline wizard. Use `loopsail init` for the original, smaller goal and test-command workflow. If a workflow exists, running the CLI without arguments displays the next step.
+
+For a locally generated plan use the following command. Supplying questionnaire options such as `--type` or `--team` also selects the local template for compatibility with existing scripts. The first argument is your goal. Quote text containing spaces. Projects created with start always wait for approval.
 
 ```sh
-loopsail start "Manage a community garden" --type web --team small-team --theme minimal --data private --login required --repos single --check "node checks.mjs"
+loopsail start --questionnaire "Manage a community garden" --type web --team small-team --theme minimal --data private --login required --repos single --check "node checks.mjs"
 ```
 
 | Flags | Choices |
