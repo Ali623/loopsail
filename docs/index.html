@@ -11,13 +11,13 @@
 <div class="console"><small>POCKET LEDGER / SCRIPTED WALKTHROUGH</small>
 <p><code>$ loopsail create ledger pocket</code></p>
 <ol id="log">
-<li class="warn active"><span>FAIL</span>API accepts zero cents</li>
+<li class="warn active"><span>FAIL</span>Server accepts a zero amount</li>
 <li><span>REPAIR</span>Require a positive amount</li>
 <li><span>PASS</span>Account and validation checks</li>
 <li class="warn"><span>REVIEW</span>Missing startup instructions</li>
 <li><span>REPAIR</span>Restore the project guide</li>
 <li><span>READY</span>Final checks passed</li></ol>
-<p aria-live="polite" id="detail">The browser rejects €0.00. The API needs to enforce the same rule.</p>
+<p aria-live="polite" id="detail">The form blocks a purchase of zero euros. The test skips the form and sends the amount directly to the server, which accepts it.</p>
 <button id="step">Next event</button>
 </div></div>
 <section class="chapter" id="try">
