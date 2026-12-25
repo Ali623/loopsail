@@ -62,12 +62,19 @@ Museum guide: 1h 20m</pre></section>
 cd shared-expenses
 loopsail</pre>
 <h3>Choose how to plan</h3>
-<p>Choose <strong>Manual</strong> to answer questions in the terminal. Or select a coding assistant, review the proposed files and open the assistant in the same folder. Follow the planning instructions LoopSail prints. For example, enter <code>/loopsail-start</code> in Claude Code or <code>$loopsail-start</code> in Codex.</p>
+<p>Choose <strong>Manual</strong> to answer questions in the terminal. Or select a coding assistant, review the proposed files and open the assistant in the same folder. Follow the planning instructions LoopSail prints. For example, enter <code>/loopsail start</code> in Claude Code or <code>$loopsail start</code> in Codex.</p>
 <blockquote>My roommate and I split groceries equally. Let either of us record who paid and how much. If I pay $30 and my roommate pays $10, the app should show that they owe me $10. Reject zero and negative amounts.</blockquote>
 <h3>Review the plan before building</h3>
-<p>Check for a task that tests the $10 balance. If it is missing, ask for a revision in chat. When you are satisfied, reply "Approve this plan and continue." With command and edit access, the assistant can record your decision and start the work. In Manual mode, inspect <code>loopsail next</code> before running <code>loopsail approve</code>.</p>
+<p>In Claude Code, enter <code>/loopsail plan</code> to create the stories. Look for a test of the $10 balance. If the balance test is missing, enter <code>/loopsail revise</code> and describe the change. Review the updated plan before entering <code>/loopsail approve</code>. In Manual mode, inspect <code>loopsail next</code> before running <code>loopsail approve</code>.</p>
 <h3>Build and check one task at a time</h3>
-<p>In chat, confirm the branch and authorize the test command. The assistant records changes, runs checks and reports problems. To resume, say "Continue LoopSail from the saved stage." In Manual mode, run <code>loopsail next</code> for the current task. Make the change in this folder and follow the prompts to record your work. At the check step, run <code>loopsail check</code>. If a test fails, fix the cause and repeat the check. After review and final checks, run <code>loopsail verify</code> before sharing your work.</p>
+<p>Confirm the branch and authorize the test command when asked. Guided mode pauses after each step. Here is a Codex session where the first check fails.</p>
+<pre>$loopsail build
+$loopsail check
+$loopsail fix
+$loopsail check
+$loopsail review</pre>
+<p>Enter <code>$loopsail</code> in Codex or <code>/loopsail</code> in Claude Code to see progress and the next available action. You can close the chat and resume in the same folder.</p>
+<p>In Manual mode, run <code>loopsail next</code> for the current task. Make the change in this folder and follow the prompts to record your work. At the check step, run <code>loopsail check</code>. If a test fails, fix the cause and repeat the check. After review and final checks, run <code>loopsail verify</code> before sharing your work.</p>
 </section>
 </main><footer><span>LoopSail · Apache-2.0</span><a href="article.html">Read the engineering notes</a></footer>
 <script>

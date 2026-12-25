@@ -32,18 +32,22 @@ jobs:
           & $cli guide
           & $cli -C "$dest/setup" install --agent manual --yes
           & $cli -C "$dest/native" install --agent claude --yes
-          if (!(Test-Path -LiteralPath "$dest/native/.claude/skills/loopsail-start/SKILL.md")) {
+          if (!(Test-Path -LiteralPath "$dest/native/.claude/skills/loopsail/SKILL.md")) {
             throw 'Planning skill missing from installed project'
+          }
+          $menu = & $cli -C "$dest/native" assistant --json | ConvertFrom-Json
+          if ($menu.suggestions[0].command -ne '/loopsail start') {
+            throw 'Unexpected first dashboard action'
           }
           $request = & $cli -C "$dest/native" planning | ConvertFrom-Json
           if ($request.stage -ne 'brief' -or $request.example.revision -ne 0) {
             throw 'Unexpected first planning request'
           }
           $commands = @{
-            codex = '.agents/skills/loopsail-start/SKILL.md'
-            gemini = '.gemini/commands/loopsail-start.toml'
-            opencode = '.opencode/commands/loopsail-start.md'
-            copilot = '.github/skills/loopsail-start/SKILL.md'
+            codex = '.agents/skills/loopsail/SKILL.md'
+            gemini = '.gemini/commands/loopsail.toml'
+            opencode = '.opencode/commands/loopsail.md'
+            copilot = '.github/skills/loopsail/SKILL.md'
             aider = '.aider.loopsail-start'
           }
           foreach ($provider in $commands.Keys) {

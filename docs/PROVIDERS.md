@@ -6,10 +6,10 @@ Run `loopsail install` in the target directory. The prompt marks executable name
 |---|---|---|
 | [Claude Code](https://code.claude.com/docs/en/overview) | CLAUDE.md and `loopsail` and `loopsail-start` skills under `.claude/skills/` | Native planning or experimental managed role |
 | [Codex](https://developers.openai.com/codex/) | AGENTS.md and `loopsail` and `loopsail-start` skills under `.agents/skills/` | Native planning or experimental managed role |
-| [Gemini CLI](https://geminicli.com/docs/cli/custom-commands/) | GEMINI.md and `.gemini/commands/loopsail-start.toml` | `/loopsail-start` |
-| [OpenCode](https://opencode.ai/docs/commands) | AGENTS.md and `.opencode/commands/loopsail-start.md` | `/loopsail-start` |
+| [Gemini CLI](https://geminicli.com/docs/cli/custom-commands/) | GEMINI.md and `.gemini/commands/loopsail.toml` | `/loopsail start` |
+| [OpenCode](https://opencode.ai/docs/commands) | AGENTS.md and `.opencode/commands/loopsail.md` | `/loopsail start` |
 | [Aider](https://aider.chat/docs/usage/commands.html) | CONVENTIONS.md and `.aider.loopsail-start` | `/load .aider.loopsail-start` |
-| [GitHub Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills) | .github/copilot-instructions.md and `.github/skills/loopsail-start/SKILL.md` | `/loopsail-start` |
+| [GitHub Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills) | .github/copilot-instructions.md and `.github/skills/loopsail/SKILL.md` | `/loopsail start` |
 | Generic | LoopSail.md | File handoff or custom worker |
 | Manual | Local configuration only | Human workflow |
 
@@ -18,11 +18,21 @@ Open your assistant in the project directory and ask it to follow the LoopSail i
 ## Plan, build and review inside your assistant
 
 1. Run `loopsail` in the target directory. After setup, open the selected assistant in that same folder. LoopSail does not start a provider process or handle its credentials for this workflow.
-2. In [Claude Code](https://code.claude.com/docs/en/skills), enter `/loopsail-start`. In [Codex](https://developers.openai.com/codex/skills/), mention `$loopsail-start`. For Gemini CLI, OpenCode and GitHub Copilot CLI, enter `/loopsail-start`. For Aider, follow the ask-mode steps below. These are assistant inputs. For generic clients, ask "Read the LoopSail instructions in this project and start planning with me." Include the file from the table if the client needs it.
-3. Discuss the goal, constraints and acceptance criteria. The assistant uses the [planning protocol](DRIVERS.md#assistant-planning) to save a brief and then an ordered plan. Review the results with `loopsail next`. You can inspect the structured plan with `loopsail plan`.
-4. With shell and edit access, reply directly in chat. Ask for revisions or say "Approve this plan and continue" after reviewing the stories. The assistant uses the displayed revision to guard against stale approval. If the plan changes, review it again.
-5. Confirm the feature branch or agree to direct work in a non-Git folder. Authorize the exact check command separately. The assistant implements each task, writes its own work summary, runs checks, repairs failures and reviews the result. A review by the same assistant is a self-review. Ask for independent review before merging.
-6. In a new session, say "Continue LoopSail from the saved stage using loopsail next --json." The assistant should resume the current story without repeating approval. When ready it verifies the result and summarizes the report. If the client cannot run commands, use the manual commands in the terminal.
+2. In [Claude Code](https://code.claude.com/docs/en/skills), enter `/loopsail start`. In [Codex](https://developers.openai.com/codex/skills/), mention `$loopsail start`. For Gemini CLI, OpenCode and GitHub Copilot CLI, enter `/loopsail start`. For Aider, follow the ask-mode steps below. These are assistant inputs. For generic clients, ask "Read the LoopSail instructions in this project and start planning with me." Include the file from the table if the client needs it.
+3. Save the brief with **start**, then use **plan** to turn it into ordered stories. Review the saved requirements and acceptance criteria. Request changes with **revise** followed by **plan**. Choose **approve** only for the displayed revision. If it changes, review it again.
+4. Confirm the feature branch or agree to direct work outside Git. Run **build**, then **check**. Authorize the exact check command separately. Use **fix** after a failure, then repeat **check**. Use **review** after checks pass. The same assistant performs a self-review. Seek independent review before merging.
+5. After the last review use **check** for final checks, then **verify** and **report**. If files changed after testing, **reopen** returns to checks. Use **answer** to respond to a pending question.
+6. In a new session, use `/loopsail` or `$loopsail` for the dashboard. The original `loopsail-start` shortcut remains available for discovery. With no shell access, use the manual commands in the terminal.
+
+### Execution modes
+
+The default is one guided action per request. With an approved plan and trusted configured automated checks, you may explicitly select a longer run.
+
+- `/loopsail story` or `$loopsail story` stops after the current story passes review.
+- `/loopsail auto` or `$loopsail auto` continues through approved stories and final checks. It does not publish or merge.
+- Each invocation allows 40 recorded transitions and three repairs per story. Blockers, stale results and unexpected changes pause work. Review the dashboard before explicitly starting another run.
+
+The assistant calls `loopsail assistant ACTION --json` to validate an action. This read-only CLI command returns suggestions and the workflow revision. For longer runs it also returns a starting revision in `window.from`. The assistant must pass the same starting revision to subsequent requests with `--from N` and to writes with `--mode story` or `--mode auto`. Each write also takes the current `--revision`. The terminal command `loopsail auto --driver` is a separate trusted script interface.
 
 These are instructions to the assistant. A local CLI cannot authenticate who operates your terminal. Keep command permissions under your control. Plan approval does not grant permission to run arbitrary commands or publish work.
 

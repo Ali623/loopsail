@@ -90,18 +90,34 @@ Choose a coding assistant or **Manual** with the arrow keys and press Enter. Con
 
 | Your choice | Where to describe your idea |
 | --- | --- |
-| Claude Code | Open `claude` in the project folder and enter `/loopsail-start` |
-| Codex | Open `codex` in the project folder and enter `$loopsail-start` |
-| Gemini CLI, OpenCode or GitHub Copilot CLI | Open the selected CLI and enter `/loopsail-start` |
+| Claude Code | Open `claude` in the project folder and enter `/loopsail start` |
+| Codex | Open `codex` in the project folder and enter `$loopsail start` |
+| Gemini CLI, OpenCode or GitHub Copilot CLI | Open the selected CLI and enter `/loopsail start` |
 | Aider | Enter `/load .aider.loopsail-start` and share the output of `loopsail planning` |
 | Other assistants | Ask your assistant to read `LoopSail.md` and start LoopSail planning |
 | Manual | Continue in the terminal with the offline questionnaire |
 
-For example, tell the assistant "I need to track shared purchases and settle up at the end of the month." It asks about your users and constraints, drafts requirements, then proposes architecture, user journeys and testable stories grouped by epic. LoopSail saves the brief and plan locally. You can resume in a new session with the same skill.
+For example, tell the assistant "I need to track shared purchases and settle up at the end of the month." It asks about your users and constraints, drafts requirements, then uses the plan action to propose architecture, user journeys and testable stories grouped by epic. LoopSail saves the brief and plan locally. You can resume in a new session with the same skill.
 
-With command and file access, stay in the same assistant chat. Review the stories, then reply **Approve this plan and start the first story** or describe the changes you want. Confirm the feature branch and authorize the exact test command when asked. The assistant implements each story in the project folder, records a summary, runs checks, repairs failures and reviews the result. Its own review is a self-review. You still decide when to merge.
+### Follow the suggested command
 
-To resume, say **Continue LoopSail from the saved stage**. An approved plan stays approved. To upgrade an older installation, run `loopsail configure` in the project, select the same assistant and restart its session.
+In Claude Code enter `/loopsail` to see the dashboard. In Codex enter `$loopsail`. These commands belong in the assistant chat. You can reopen the dashboard in another session without losing your current story.
+
+| Step | Claude Code | Codex |
+| --- | --- | --- |
+| Describe the goal and save requirements | `/loopsail start` | `$loopsail start` |
+| Design the solution and stories | `/loopsail plan` | `$loopsail plan` |
+| Request changes | `/loopsail revise` | `$loopsail revise` |
+| Accept the displayed plan | `/loopsail approve` | `$loopsail approve` |
+| Implement one story | `/loopsail build` | `$loopsail build` |
+| Run task or final checks | `/loopsail check` | `$loopsail check` |
+| Repair a failure | `/loopsail fix` | `$loopsail fix` |
+| Review the story | `/loopsail review` | `$loopsail review` |
+| Verify the finished project | `/loopsail verify` | `$loopsail verify` |
+
+Guided mode pauses after each action. Confirm your feature branch and authorize the test command when asked. With an approved plan and configured automated checks, choose **story** to continue through the current story or **auto** to work through final checks. Both stop for blockers or when a limit is reached. See [execution modes](docs/PROVIDERS.md#execution-modes).
+
+Use **help** for available actions, **next** for guidance, **status** for progress and **report** for evidence. These actions leave the project unchanged. To upgrade, install the new package, run `loopsail configure` in the project, select the same assistant and restart its session.
 
 For Manual mode or a read-only assistant, review the plan with the first command below. Run the second only when satisfied. To request changes instead, use `loopsail revise "Add offline entry"`.
 
@@ -165,8 +181,8 @@ The CLI is written in JavaScript, but your project can use its own language and 
 
 | Assistant | Integration |
 | --- | --- |
-| Claude Code | Project instructions, `/loopsail-start` planning skill, experimental managed execution |
-| Codex | Project instructions, `$loopsail-start` planning skill, experimental managed execution |
+| Claude Code | Project instructions, `/loopsail start` planning skill, experimental managed execution |
+| Codex | Project instructions, `$loopsail start` planning skill, experimental managed execution |
 | Gemini CLI and OpenCode | Project instructions and a custom planning command |
 | GitHub Copilot CLI | Project instructions and a planning skill |
 | Aider | Project instructions and a saved ask-mode command sequence |
