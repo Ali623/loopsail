@@ -51,13 +51,13 @@ test('managed handoffs prioritize stale data, questions and approval', async () 
   assert.match(dashboard({...s,stage:'review'},true),/loopsail reopen/);
 });
 
-test('keyboard choices wrap and ignore unavailable shortcuts', async () => {
+test('keyboard choices wrap and reject unavailable shortcuts', async () => {
   const {selection} = await import('../src/terminal.mjs');
   assert.equal(selection(0,'up',8),7);
   assert.equal(selection(7,'down',8),0);
   assert.equal(selection(1,'8',8),7);
-  assert.equal(selection(1,'9',8),1);
-  assert.equal(selection(1,'0',8),1);
+  assert.equal(selection(1,'9',8),null);
+  assert.equal(selection(1,'0',8),null);
 });
 
 test('redirected output stays plain and explicit install stops before planning', t => {

@@ -19,6 +19,7 @@ export function selection(index, key, size) {
   if (key === 'up') return (index+size-1)%size;
   if (key === 'down') return (index+1)%size;
   if (/^[1-9]$/.test(key) && Number(key)<=size) return Number(key)-1;
+  if (/^[0-9]$/.test(key)) return null;
   return index;
 }
 
@@ -54,12 +55,15 @@ async function pick(question, items, reason='', back=false, initial=0) {
 
   console.log('  '+gold('\u2191 \u2193')+' or number   Enter select   '+controls);
   let index=initial;
+  let invalid=false;
   function erase() {
+    output.cursorTo(0);
     moveCursor(output,0,-labels.length);
     clearScreenDown(output);
   }
   function draw() {
-    output.write(labels.map((label,i)=>i===index?accent('  > '+label):'    '+label).join('\n')+'\n');
+    output.write(labels.map((label,i)=>!invalid && i===index?accent('  > '+label):'    '+label).join('\n')+'\n');
+    if(invalid) output.write(gold('  Choose 1 to '+items.length+' or use the arrow keys.'));
   }
   emitKeypressEvents(input);
   const raw=input.isRaw;
@@ -72,9 +76,17 @@ async function pick(question, items, reason='', back=false, initial=0) {
       listen=(str,key={})=>{
         if((key.ctrl && key.name==='c') || key.name==='q') return resolve(null);
         if(back && (key.name==='b'||key.name==='escape')) return resolve('back');
-        if(key.name==='return'||key.name==='enter') return resolve(items[index][0]);
-        const next=selection(index,key.name || str,items.length);
-        if(next!==index) { index=next; erase(); draw(); }
+        if(key.name==='return'||key.name==='enter') {
+          if(!invalid) resolve(items[index][0]);
+          return;
+        }
+        const name=key.name || str;
+        if(!['up','down'].includes(name) && !/^[0-9]$/.test(name)) return;
+        const next=selection(index,name,items.length);
+        invalid=next===null;
+        if(!invalid) index=next;
+        erase();
+        draw();
       };
       input.on('keypress',listen);
     });

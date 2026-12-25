@@ -127,7 +127,7 @@ async function main() {
   if (!cmd) {
     if (workflowDir(root)) cmd = 'next';
     else if (!process.stdin.isTTY) return log(help);
-    else cmd = read(root,'install.json')?'start':'install';
+    else cmd = read(root,'install.json') || read(root,'answers.json') ? 'start' : 'install';
   }
   ensure(Object.hasOwn(allowed, cmd), 'Unknown command. Run loopsail --help.');
   for (const key of Object.keys(opts)) {
