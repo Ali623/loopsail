@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { dashboardText } from '../src/presentation.mjs';
 import { route } from '../src/assistant-router.mjs';
 import { pendingPlan } from '../src/planning.mjs';
 import { branchGuide } from '../src/branch.mjs';
@@ -16,7 +17,7 @@ import { checks, driver, parseResponse } from '../src/process.mjs';
 import { auto, testStage } from '../src/runner.mjs';
 import { allowed, routes, extended } from '../src/commands.mjs';
 import { confinedChecks } from '../src/managed.mjs';
-import { read, planningHandoff } from '../src/project.mjs';
+import { read, planningHandoff, assistantPrefix } from '../src/project.mjs';
 import { demo } from '../src/demo.mjs';
 
 const version = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url))).version;
@@ -170,10 +171,18 @@ async function main() {
   const assistant=provider && provider!=='manual';
   if(cmd==='assistant') {
     const s=store.present()?store.load():null;
-    const info=route(s,s && stale(s,root),value);
-    return json(info);
+    const changed=s && stale(s,root);
+    const info=route(s,changed,value,assistantPrefix(root));
+    if(opts.json) return json(info);
+    return log(dashboardText(info,s,branchGuide(root,{...s,stale:changed})));
   }
   function showNext(s,p) {
+    const prefix=assistant && assistantPrefix(root);
+    if(prefix && !s.managed) {
+      const info=route(s,p.stale,'status',prefix);
+      const next=info.suggestions.slice(0,3).map(item=>item.command).join('   ');
+      return handoff({...p,next},store.root);
+    }
     if (assistant && pendingPlan(s) && !s.blocker && !s.managed) {
       return handoff({...p,next:planningHandoff(root,true)},store.root);
     }
@@ -207,7 +216,14 @@ async function main() {
     const s = store.load();
     const p = packet(s, stale(s, root));
     if (cmd === 'report') return opts.json ? json({ ...s, stale: p.stale }) : log(report(s, p.stale));
-    if (opts.json) return json(p);
+    if (opts.json) {
+      const prefix=assistant && assistantPrefix(root);
+      if(prefix && !s.managed) {
+        const {suggestions}=route(s,p.stale,'status',prefix);
+        return json({...p,next:suggestions[0].command,suggestions});
+      }
+      return json(p);
+    }
     if (cmd === 'prompt') {
       if (p.stale || p.blocker || !p.replyExample) throw new Stop('A local action is due. See loopsail next.');
       return log(prompt(p));

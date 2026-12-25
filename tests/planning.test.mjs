@@ -193,7 +193,7 @@ test('changing assistants removes only owned shortcuts and resumes the brief', t
     run(['configure','--agent',provider,'--yes']);
     if(i) assert.equal(fs.existsSync(file(integrations[i-1][1])),false);
     assert.ok(fs.existsSync(file(entry)));
-    assert.ok(run(['next']).includes(invoke));
+    assert.ok(run(['next']).includes(provider==='aider'?invoke:'/loopsail plan'));
   }
   run(['uninstall','--yes']);
   assert.equal(fs.existsSync(file('.aider.loopsail-start')),false);
@@ -211,13 +211,13 @@ test('assistant resumes a reviewed revision, repairs a failed test and verifies 
   submit(brief);
   submit({...plan,stories:[plan.stories[0]],revision:request().example.revision});
   const old=String(next().revision);
-  assert.match(run(['next']),/Approve this plan/);
+  assert.match(run(['next']),/\$loopsail approve/);
   run(['note','Recheck offline storage']);
   for(const action of [['approve'],['revise','other']]){
     assert.match(run([...action,'--revision',old],undefined,2),/Stale plan/);
     assert.equal(next().stage,'confirm');
   }
-  assert.match(run(['approve','--revision',String(next().revision)]),/Continue LoopSail/);
+  assert.match(run(['approve','--revision',String(next().revision)]),/\$loopsail build/);
   run(['configure','--agent','codex','--yes']);
   assert.match(run(['done'],undefined,2),/Describe completed work/);
   assert.equal(next().stage,'build');
@@ -234,4 +234,23 @@ test('assistant resumes a reviewed revision, repairs a failed test and verifies 
   run(['check']);
   assert.equal(next().stage,'ready');
   assert.match(run(['verify']),/PASS/);
+});
+
+test('assistant dashboard uses installed commands and never advances the project',t=>{
+  const {run,install,submit,request}=fixture(t);
+  install('claude');
+  assert.match(run(['assistant']),/Recommended  \/loopsail start/);
+  assert.match(run(['assistant','build'],undefined,2),/Try \/loopsail start/);
+  submit(brief);
+  assert.match(run(['next']),/\/loopsail plan/);
+  submit({...plan,revision:request().example.revision});
+  const before=run(['report','--json']);
+  assert.match(run(['assistant','help']),/\/loopsail revise/);
+  assert.match(run(['assistant','next']),/0\/2/);
+  assert.match(run(['assistant','build'],undefined,2),/Try \/loopsail approve/);
+  assert.equal(run(['report','--json']),before);
+  install('codex');
+  assert.equal(JSON.parse(run(['next','--json'])).next,'$loopsail approve');
+  run(['approve']);
+  assert.match(run(['assistant']),/Current story 1[\s\S]*\$loopsail build/);
 });

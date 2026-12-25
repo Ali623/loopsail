@@ -144,23 +144,30 @@ export async function install(root,cmd,o) {
   return true;
 }
 
+export function assistantPrefix(root) {
+  const {provider,files}=read(root,'install.json',{});
+  const command=assistantCommands[provider];
+  return command && installed(root,files,command.file,command.body) ? command.invoke : null;
+}
+
+function installed(root, files, file, expected) {
+  if(!file || !files?.[file]) return false;
+  const p=target(root,file);
+  if (!exists(p)) return false;
+  const body=fs.readFileSync(p,'utf8');
+  return digest(body)===files[file] && (expected ? body===expected : body.includes(planningInstructions));
+}
+
 export function planningHandoff(root, resume=false) {
   const {provider,files}=read(root,'install.json',{});
   ensure(Object.hasOwn(names,provider) && provider!=='manual','Select an assistant with loopsail configure.');
-  function installed(file, expected) {
-    if(!file || !files?.[file]) return false;
-    const p=target(root,file);
-    if (!exists(p)) return false;
-    const body=fs.readFileSync(p,'utf8');
-    return digest(body)===files[file] && (expected ? body===expected : body.includes(planningInstructions));
-  }
   const lines=[heading('Plan with '+names[provider]),'  Open '+names[provider]+' in '+root];
   const command=assistantCommands[provider] ?? legacyCommands[provider];
   if(command) lines.push('  Launch from this folder: '+provider);
-  if(command && installed(command.file,command.body)) {
+  if(command && installed(root,files,command.file,command.body)) {
     lines.push('  In the assistant, enter '+gold(command.invoke+(provider==='aider'?'':' start')));
     if(provider==='aider') lines.push('  In a separate terminal, run loopsail planning and share the request in ask mode.');
-  } else if(installed(bridges[provider])) {
+  } else if(installed(root,files,bridges[provider])) {
     lines.push('  Ask: Read '+bridges[provider]+' and start LoopSail planning with me.');
   } else {
     lines.push('  Run loopsail configure to refresh owned files. If instructions conflict, share the planning section from loopsail instructions.');
