@@ -2,7 +2,7 @@
 
 <img src="docs/loopsail-logo.png" alt="LoopSail logo" width="180">
 
-[![Developer preview](https://img.shields.io/badge/status-developer%20preview-0f766e?style=flat-square)](IMPLEMENTATION_PLAN.md)
+[![Developer preview](https://img.shields.io/badge/status-developer%20preview-0f766e?style=flat-square)](https://github.com/Ali623/loopsail/blob/main/IMPLEMENTATION_PLAN.md)
 [![Node.js 20+](https://img.shields.io/badge/Node.js-20%2B-1e3a5f?style=flat-square)](#get-started)
 [![Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-92400e?style=flat-square)](LICENSE)
 
@@ -14,7 +14,7 @@ You start with an idea. A few prompts later, files are everywhere, tests are mis
 
 I built LoopSail to give that process some structure. It helps you plan a project, build it one task at a time, run real checks, review the result and fix what breaks. The workflow history stays in your project, so you can pick up where you left off.
 
-**[Download LoopSail](../../releases)** · [Get started](#get-started) · [Run the demo](#see-the-loop-in-action) · [Assistant setup](#bring-your-own-coding-assistant) · [Contributing](CONTRIBUTING.md)
+**[Download LoopSail](../../releases)** · [Get started](#get-started) · [Run the demo](#see-the-loop-in-action) · [Assistant setup](#bring-your-own-coding-assistant) · [Contributing](https://github.com/Ali623/loopsail/blob/main/CONTRIBUTING.md)
 
 ## See the loop in action
 
@@ -192,7 +192,7 @@ Read the [full command reference](docs/WORKFLOW.md) for automation, custom check
 
 LoopSail is a developer preview. The initial local release passed 57 automated tests. The three scripted examples also completed their repair and review cycles.
 
-Managed assistant compatibility across platforms, semantic code cleanup, remote team coordination and production deployment need more work. The managed runner has source and dependency limits, and automated checks cannot guarantee security. See the [roadmap](IMPLEMENTATION_PLAN.md) and [security policy](SECURITY.md).
+Managed assistant compatibility across platforms, semantic code cleanup, remote team coordination and production deployment need more work. The managed runner has source and dependency limits, and automated checks cannot guarantee security. See the [roadmap](https://github.com/Ali623/loopsail/blob/main/IMPLEMENTATION_PLAN.md) and [security policy](SECURITY.md).
 
 ## Help shape LoopSail
 
@@ -205,7 +205,7 @@ npm test
 npm run benchmark
 ```
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) to get involved.
+Read [CONTRIBUTING.md](https://github.com/Ali623/loopsail/blob/main/CONTRIBUTING.md) to get involved.
 
 If LoopSail helps you ship something, I'd love to see what you built.
 

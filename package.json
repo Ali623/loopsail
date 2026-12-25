@@ -5,7 +5,7 @@
   "type": "module",
   "bin": { "loopsail": "bin/loopsail.mjs" },
   "engines": { "node": ">=20" },
-  "files": ["bin", "src", "docs/*.md", "examples", "IMPLEMENTATION_PLAN.md", "CONTRIBUTING.md", "SECURITY.md", "LICENSE"],
+  "files": ["bin", "src", "docs/DRIVERS.md", "docs/EXAMPLES.md", "docs/PROVIDERS.md", "docs/WORKFLOW.md", "examples", "SECURITY.md", "LICENSE"],
   "scripts": { "test": "node --test", "start": "node bin/loopsail.mjs", "benchmark": "node bin/loopsail.mjs benchmark" },
   "keywords": ["workflow", "cli", "automation", "developer-tools"],
   "license": "Apache-2.0"

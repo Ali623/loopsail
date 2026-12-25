@@ -8,7 +8,7 @@ import { create, result, fail, answer, checked, confirmation, newCycle, guard, r
 import { Store } from '../src/store.mjs';
 import { detect } from '../src/stack.mjs';
 import { packet, prompt, connect } from '../src/context.mjs';
-import { driver, parseResponse, execute, adapters } from '../src/process.mjs';
+import { driver, parseResponse, execute, runChecks } from '../src/process.mjs';
 
 function fresh(t) {
   const root = fs.mkdtempSync(path.join(tmpdir(), 'loopsail core '));
@@ -132,14 +132,11 @@ test('One JSON response with optional Markdown fencing', () => {
   assert.throws(() => parseResponse('unstructured output'));
   assert.throws(() => parseResponse('[]'));
 });
-test('Adapters leave permission settings to providers', () => {
-  for (const name of Object.keys(adapters)) {
-    const d = driver(name);
-    assert.ok(d.command.length);
-    assert.doesNotMatch(d.command.join(' '), /dangerously|--yolo/);
-  }
-  assert.throws(() => driver('unknown'));
-  assert.throws(() => driver('claude', 'some-program'));
+test('Automation requires an explicit command and keeps arguments separate', () => {
+  assert.throws(() => driver(), /--driver/);
+  assert.throws(() => driver('node task.mjs && other'));
+  assert.deepEqual(driver('node "my task.mjs"').command, ['node','my task.mjs']);
+  assert.deepEqual(driver(['node','task.mjs']).command, ['node','task.mjs']);
 });
 test('The project can be copied without the old session', t => {
   const dir = fresh(t);
@@ -203,4 +200,12 @@ test('Process timeouts stop the runner', async t => {
   const r = await execute(fresh(t), [process.execPath, '-e', 'setTimeout(()=>{},5000)'], '', 0.15);
   assert.equal(r.passed, false);
   assert.match(r.reason, /timeout/);
+});
+
+test('Managed checks preserve the zero-test guard and stop at the first failure', async () => {
+  const run = async () => ({passed:true, stdout:'Ran 0 tests', stderr:'', reason:'exit 0'});
+  const results = await runChecks([['first'],['second']], run, () => {}, {rejectEmpty:true});
+  assert.equal(results.length, 1);
+  assert.equal(results[0].reason, 'zero tests');
+  assert.equal(results[0].passed, false);
 });
