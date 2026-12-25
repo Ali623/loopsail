@@ -12,7 +12,7 @@ import { detect } from '../src/stack.mjs';
 import { agreement, connect, handoff, packet, prompt, report, status } from '../src/context.mjs';
 import { checks, driver, parseResponse } from '../src/process.mjs';
 import { auto, testStage } from '../src/runner.mjs';
-import { routes, extended } from '../src/commands.mjs';
+import { allowed, routes, extended } from '../src/commands.mjs';
 import { confinedChecks } from '../src/managed.mjs';
 import { read } from '../src/project.mjs';
 import { demo } from '../src/demo.mjs';
@@ -82,17 +82,9 @@ const options = {
   'max-steps': str, 'max-fixes': str, timeout: str, json: flag, lang: str };
 const log = message => console.log(message);
 const json = value => log(JSON.stringify(value, null, 2));
-const allowed = { ...routes,
-  init: ['stack','check','auto','pause-plan','agent','driver','reviewer','review-driver','max-steps','max-fixes','timeout'],
-  auto: ['agent','driver','reviewer','review-driver','max-steps','max-fixes','timeout','check'],
-  new: ['pause-plan'], done: ['criterion','task'], check: ['check','manual','timeout'], verify: ['timeout'],
-  demo: ['lang'], next: ['json'], handoff: ['json'], status: ['json'], report: ['json'], detect: ['json'],
-  prompt: [], instructions: [], connect: [], note: [], answer: [], approve: [], revise: [], reopen: [], fix: [], submit: [],
-};
-
 function automation(opts, timeout) {
-  const agent = driver(opts.agent, opts.driver);
-  const reviewer = opts.reviewer || opts['review-driver'] ? driver(opts.reviewer, opts['review-driver']) : null;
+  const agent = driver(opts.driver);
+  const reviewer = opts['review-driver'] ? driver(opts['review-driver']) : null;
   return { agent, reviewer, log, timeout,
     maxSteps: count(opts['max-steps'] ?? 40, 'max-steps', 1, 500),
     maxFixes: count(opts['max-fixes'] ?? 3, 'max-fixes', 0, 30) };
@@ -166,7 +158,7 @@ async function main() {
     ensure(!store.present(), 'This folder already has project data. Run loopsail next to inspect it.');
     if (!opts.auto) {
       ensure(!opts.agent && !opts.driver && !opts.reviewer && !opts['review-driver'],
-        'Use --auto with an agent or driver. For just an instruction file, use loopsail connect TOOL after init.');
+        'Use --auto with a trusted --driver command. For just an instruction file, use loopsail connect TOOL after init.');
     } else automation(opts, timeout);
     const info = await setup(root, value, opts);
 

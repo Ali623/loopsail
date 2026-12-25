@@ -4,23 +4,10 @@ import path from 'node:path';
 import { argv, cleanOutput, display, ensure, Stop } from './util.mjs';
 import { prompt } from './context.mjs';
 
-// Each call is a fresh process. None of these templates suppress tool approvals.
-export const adapters = {
-  claude: ['claude', '-p', '{prompt}', '--output-format', 'text'],
-  codex: ['codex', 'exec', '--sandbox', 'workspace-write', '-'],
-  gemini: ['gemini', '-p', '{prompt}'],
-  opencode: ['opencode', 'run', '{prompt}'],
-  aider: ['aider', '--no-auto-commits', '--message', '{prompt}'],
-};
-
-export function driver(name, custom) {
-  ensure(!(name && custom), 'Choose either a named agent or a custom driver.');
-  if (custom) {
-    const command = argv(custom);
-    return { label: 'custom: ' + path.basename(command[0]), command, custom: true };
-  }
-  ensure(Object.hasOwn(adapters, name), 'Choose --agent ' + Object.keys(adapters).join('|') + ' or --driver "command".');
-  return { label: name, command: adapters[name], custom: false };
+export function driver(custom) {
+  ensure(custom, 'Provide a trusted --driver command or use loopsail run for managed execution.');
+  const command = argv(custom);
+  return { label: 'custom: ' + path.basename(command[0]), command };
 }
 
 function nativeCommand(command) {
@@ -71,24 +58,31 @@ export function execute(root, raw, input, seconds, env = process.env) {
 }
 
 export async function checks(root, commands, seconds, log) {
+  return runChecks(commands, cmd => execute(root, cmd, '', seconds), log);
+}
+
+export async function runChecks(commands, runCommand, log, {rejectEmpty = false} = {}) {
   if (!commands.length) throw new Stop('Add a verification command with --check "your command", or use loopsail check --manual "what you verified" in guided mode.');
   const results = [];
   for (const cmd of commands) {
     const command = display(cmd);
     log('Checking ' + command);
-    const run = await execute(root, cmd, '', seconds);
-    const output = run.passed ? '' : cleanOutput(run.stdout + '\n' + run.stderr);
-    results.push({ command, passed: run.passed, reason: run.reason, durationMs: run.durationMs, output });
-    if (!run.passed) break;
+    const run = await runCommand(cmd);
+    const output = cleanOutput(run.stdout + '\n' + run.stderr);
+    const empty = rejectEmpty && run.passed && /(?:\b0 tests? (?:ran|collected)|\btests 0\b|Ran 0 tests|no tests ran)/i.test(output);
+    const passed = run.passed && !empty;
+    results.push({ command, passed, reason: empty ? 'zero tests' : run.reason,
+      durationMs: run.durationMs, output: passed ? '' : output });
+    if (!passed) break;
   }
   return results;
 }
 
 export async function ask(root, agent, packet, seconds) {
-  const text = prompt(packet);
   const inline = agent.command.includes('{prompt}');
+  const text = inline ? prompt(packet) : '';
   const args = agent.command.map(a => a === '{prompt}' ? text : a);
-  const input = inline ? '' : (agent.custom ? JSON.stringify(packet) : text) + '\n';
+  const input = inline ? '' : JSON.stringify(packet) + '\n';
   const run = await execute(root, args, input, seconds);
   if (!run.passed) throw new Stop(agent.label + ' stopped (' + run.reason + '). ' + cleanOutput(run.stderr));
   return parseResponse(run.stdout);

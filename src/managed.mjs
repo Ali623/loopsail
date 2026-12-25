@@ -3,8 +3,8 @@ import path from 'node:path';
 import os from 'node:os';
 import {inventory,applyFiles} from './guard.mjs';
 import {roles,locate,read} from './project.mjs';
-import {execute,parseResponse} from './process.mjs';
-import {ensure,cleanOutput,display,Stop,fingerprint} from './util.mjs';
+import {execute,parseResponse,runChecks} from './process.mjs';
+import {ensure,cleanOutput,Stop,fingerprint} from './util.mjs';
 import {record,result,guard,checked} from './workflow.mjs';
 import {packet} from './context.mjs';
 
@@ -55,23 +55,17 @@ export async function confinedChecks(root,cmds,timeout){
   const tree=inventory(root,true);
   ensure(!tree.issues.length&&tree.bytes<=384*1024,'Cannot build a clean verification copy.');
   const work=fs.mkdtempSync(path.join(os.tmpdir(),'loopsail-checks-'));
-  const runs=[];
   try {
     for(const f of tree.files){
       const p=path.join(work,f.path);
       fs.mkdirSync(path.dirname(p),{recursive:true});
       fs.writeFileSync(p,f.content,{mode:fs.statSync(path.join(root,f.path)).mode&0o777});
     }
-    for(const c of cmds){
+    return await runChecks(cmds, c => {
       const wrap=isolated(c,{workspace:work});
-      const run=await execute('/',wrap.args,'',timeout,wrap.env);
-      const output=cleanOutput(run.stdout+'\n'+run.stderr);
-      const passed=run.passed&&!/(?:\b0 tests? (?:ran|collected)|\btests 0\b|Ran 0 tests|no tests ran)/i.test(output);
-      runs.push({command:display(c),passed,reason:passed?run.reason:run.passed?'zero tests':run.reason,output:passed?'':output,durationMs:run.durationMs});
-      if(!passed)break;
-    }
+      return execute('/',wrap.args,'',timeout,wrap.env);
+    }, () => {}, {rejectEmpty:true});
   }finally{fs.rmSync(work,{force:true,recursive:true});}
-  return runs;
 }
 export async function stageRole(store,s,role,cfg){
   const data=present(store.root,s,role,cfg.scope);

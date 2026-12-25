@@ -23,7 +23,7 @@ export async function demo(target, language, log) {
   const state = create('Create a URL slug helper and document it.', spec.stack, spec.checks);
   store.init(state);
   const script = fileURLToPath(new URL('../examples/offline-driver.mjs', import.meta.url));
-  const agent = driver(null, [process.execPath, script, language]);
+  const agent = driver([process.execPath, script, language]);
   const progress = message => {
     if (message.startsWith('Check failed.') && store.load().tasks[0].fixes === 0 && !message.includes('ENOENT')) log('Expected failure: the first version used an underscore. Retrying with a fix.');
     else if (message.includes(' | fix | ') && store.load().feedback?.kind === 'review') {
