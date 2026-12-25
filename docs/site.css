@@ -12,6 +12,8 @@ header strong a{display:inline-flex;align-items:center;gap:12px;text-decoration:
 .hero{display:grid;grid-template-columns:1fr 1fr;gap:5%;align-items:center;padding:56px 0}
 h1,h2{font:normal clamp(48px,5.5vw,82px)/1.01 Georgia,serif;letter-spacing:-.052em;margin:20px 0}
 h2{font-size:clamp(32px,3vw,42px)}
+.hero>section{container-type:inline-size}
+.hero h1{font-size:min(clamp(48px,5.5vw,82px),14.5cqi)}
 h1 i{color:#33248e}
 .lead{font-size:19px;max-width:36em}
 small{font-size:12px;letter-spacing:.1em;font-weight:650}
