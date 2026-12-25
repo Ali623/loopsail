@@ -1,3 +1,4 @@
+import {welcome} from './guide.mjs';
 import {dialog,read,save,page} from './project.mjs';
 import {detect} from './stack.mjs';
 import {create,result} from './workflow.mjs';
@@ -50,10 +51,15 @@ async function collect(root,det){
       const k=keys[step];
       if(resume&&a[k]!==undefined&&k!=='finish'){step++;continue;}
       resume=false;
+      console.log('\nSetup / Question '+(step+1)+'   [b] Back   [q] Save and quit');
       let value;
       if(k==='route')value=await pick('How much setup would you like?', [['quick','Recommend a starting plan'],['detail','Choose individual settings']],'',true);
       else if(k==='finish'){
-        console.log('\n'+JSON.stringify(a,null,2));
+        console.log('\nYour choices');
+        for(const key of keys.slice(0,-1)){
+          const answer=a[key];
+          console.log('  '+key.padEnd(14)+(answer ? (Object.hasOwn(names,answer)?names[answer]:answer) : key==='check'?'Manual verification':'Use suggested settings'));
+        }
         value=await pick('Prepare this plan?', [['plan','Create plan for approval'],['restart','Review from beginning']],'',true);
         if(value==='plan')return a;
         if(value==='restart'){step=0;continue;}
@@ -73,7 +79,8 @@ async function collect(root,det){
         value=await pick(labels[k]+(a[k]?' (saved '+a[k]+')':''),items.map(v=>[v,names[v]||v]),why,true);
       } else {
         const q={goal:'What would you like to build or change?',stack:'Language or framework',budget:'Monthly hosting limit, if any',check:'Trusted test command. Leave blank for manual checks'}[k];
-        const def=a[k]??(k==='check'?det.suggestions[0]?.join(' '):'');
+        const def=k==='check'?'':a[k]||'';
+        if(k==='check' && (a.check||det.suggestions[0])) console.log('Enter a trusted command to use it. Suggested: '+(a.check||det.suggestions[0].join(' ')));
         value=await ask(q+(def?' ['+def+']':'')+' (q saves)')||def||'';
         if(k==='goal'&&!value)continue;
       }
@@ -88,8 +95,9 @@ async function collect(root,det){
 export async function onboard(store,goal,o){
   const root=store.root, det=detect(root);
   ensure(!store.present(),'Use loopsail next to resume, or loopsail new after completion.');
+  if(!read(root,'install.json')&&!read(root,'answers.json')) console.log(welcome);
   const input=goal?{...o,goal}:await collect(root,det);
-  if(!input)return;
+  if(!input)return console.log('Answers saved. Next: loopsail start');
   const a={goal:string(input.goal,'Goal')};
   for(const [k,keys] of Object.entries(options)){
     if(k==='theme'&&!visual(a.type)||k==='login'&&!['web','mobile','api'].includes(a.type))continue;
@@ -124,5 +132,4 @@ export async function onboard(store,goal,o){
   if(a.theme) console.log('Open the static design sample before approval: '+page(root,'preview.html',preview(a.theme,a.goal)));
   store.init(state);
   console.log(handoff(packet(state)));
-  console.log('Approve this plan with loopsail approve, or request edits with loopsail revise "feedback".');
 }

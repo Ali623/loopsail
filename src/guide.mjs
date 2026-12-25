@@ -1,0 +1,17 @@
+export const welcome = [
+  'LoopSail  /  Your first project',
+  '',
+  '  Choose an assistant or Manual',
+  '              |',
+  '              v',
+  '  Describe your goal -> Review and approve the plan',
+  '                               |',
+  '                               v',
+  '  Repeat per task       Build -> Check -> Review',
+  '                          ^        |        |',
+  '                          +-- Fix <+--------+  if needed',
+  '',
+  '  All tasks accepted -> Final checks -> Ready for your review',
+  '',
+  'Manual works without an AI account. Run loopsail next after planning.',
+].join('\n');

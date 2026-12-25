@@ -1,3 +1,5 @@
+import {welcome} from './guide.mjs';
+import {workflowDir} from './store.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {createInterface} from 'node:readline/promises';
@@ -61,6 +63,7 @@ export async function dialog(fn) {
       if(back && t==='b') return 'back';
       const k=items[Number(t||1)-1]?.[0];
       if(k) return k;
+      console.log('Choose a number from 1 to '+items.length+'.');
     }
   };
   try {return await fn(ask,pick);} finally {rl.close();}
@@ -97,11 +100,12 @@ export async function install(root,cmd,o) {
   const prev=read(root,'install.json',{files:{}});
   ensure(prev&&typeof prev.files==='object'&&prev.files!==null,'Invalid installation manifest.');
   if(cmd==='uninstall'&&!o.yes&&!process.stdin.isTTY&&!o['dry-run'])throw new Error('Review uninstall --dry-run, then use --yes.');
+  if(cmd==='install'&&!prev.provider&&!o['dry-run']) console.log(welcome);
   let provider=o.agent;
   if(cmd==='uninstall') provider='manual';
   else if(!provider) provider=await dialog((_,pick)=>pick('Which coding assistant should LoopSail configure here?',
     Object.entries(names).map(([k,v])=>[k,v+(locate(k)?' · detected':'')])));
-  if(!provider) return;
+  if(!provider) return console.log('Setup cancelled. Run loopsail '+cmd+' to try again.');
   ensure(Object.hasOwn(names,provider),'Choose '+Object.keys(names).join(', '));
   const content={};
   if(provider!=='manual'){
@@ -136,5 +140,5 @@ export async function install(root,cmd,o) {
   save(root,'install.json',{provider,files});
   save(root,'roles.json',roles);
   if(provider!=='manual'&&!locate(provider))console.log('CLI missing or custom. See docs/PROVIDERS.md for setup. Manual use is available.');
-  console.log('Run loopsail start to plan a project. Run loopsail doctor to inspect the local CLI.');
+  console.log(workflowDir(root)?'Next: loopsail next':'Next: loopsail start');
 }
