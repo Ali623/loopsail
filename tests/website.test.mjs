@@ -9,3 +9,20 @@ test('public demo instructions never link to the visitor machine', () => {
     assert.match(source, /address printed by the server/i, file);
   }
 });
+
+test('homepage links and demo commands lead to the documented next step', () => {
+  const page = readFileSync(new URL('../docs/index.html',import.meta.url),'utf8');
+  for(const [,anchor] of page.matchAll(/href="#([^"]+)"/g)) {
+    assert.ok(page.includes('id="'+anchor+'"'),anchor);
+  }
+  for(const [recipe,folder] of [['ledger','pocket'],['queue','tickets'],['hours','week']]) {
+    assert.ok(page.replaceAll('\r','').includes('loopsail create '+recipe+' '+folder+'\ncd '+folder+'\n'));
+  }
+  for(const command of ['loopsail next','loopsail approve','loopsail check','loopsail verify']) {
+    assert.ok(page.includes('<code>'+command+'</code>'), command);
+  }
+  for(const file of ['index.html','article.html']) {
+    const html=readFileSync(new URL('../docs/'+file,import.meta.url),'utf8');
+    assert.ok(html.includes('href="https://github.com/Ali623/loopsail/releases"'));
+  }
+});

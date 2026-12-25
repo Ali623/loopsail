@@ -1,13 +1,13 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LoopSail | See what passed</title>
-<meta name="description" content="A local CLI for planning, checking and repairing software with one coding assistant. Try three examples without an account.">
+<title>LoopSail | Plan, test and review software</title>
+<meta name="description" content="Plan a feature, run project checks and resume after a failed test with LoopSail, an open-source CLI. Try three offline examples without an AI account.">
 <link rel="stylesheet" href="site.css"></head>
-<body><header><strong><a href="./index.html"><img src="loopsail-logo.png" width="64" height="64" alt="">LoopSail</a></strong><nav><a href="#try">Try it locally</a><a href="article.html">Behind the build</a><a id="repo" hidden>GitHub</a></nav></header>
+<body><header><strong><a href="./index.html"><img src="loopsail-logo.png" width="64" height="64" alt="">LoopSail</a></strong><nav aria-label="Main"><a href="#try">Examples</a><a href="#project">Your first project</a><a href="article.html">Behind the build</a><a href="https://github.com/Ali623/loopsail">GitHub</a></nav></header>
 <main><div class="hero"><section><small>OPEN SOURCE / DEVELOPER PREVIEW</small>
-<h1>What passed?<br><i>What broke?</i><br>What’s next?</h1>
-<p class="lead">Give your coding assistant a repeatable workflow. Follow a task from its first failing test to a reviewed fix, even after the chat ends.</p>
-<a class="action" href="#try">Run an example</a></section>
+<h1>From a plan to<br><i>a tested change.</i></h1>
+<p class="lead">LoopSail is a command-line tool that saves your plan, tasks and test results in your project. Work with a coding assistant or on your own. When you return, run <code>loopsail next</code> to see where you left off.</p>
+<a class="action" href="#try">Try the offline demo</a> <a class="secondary" href="#project">Start your own project</a></section>
 <div class="console"><small>POCKET LEDGER / SCRIPTED WALKTHROUGH</small>
 <p><code>$ loopsail create ledger pocket</code></p>
 <ol id="log">
@@ -20,30 +20,59 @@
 <p aria-live="polite" id="detail">The browser rejects €0.00. The API needs to enforce the same rule.</p>
 <button id="step">Next event</button>
 </div></div>
-<section id="try"><h2>Try a failure you can reproduce.</h2>
-<p>With Node.js 20+ installed, open the source checkout and run <code>npm install -g .</code> or download the <a href="https://github.com/Ali623/loopsail/releases">release archive</a> and run <code>npm install -g ./loopsail.tgz</code>. Choose a fresh directory for each example.</p>
+<section class="chapter" id="try">
+<small>01 / GET STARTED</small>
+<h2>Install LoopSail</h2>
+<p>You'll need Node.js 20 or newer and npm. Download <strong>loopsail.tgz</strong> from the assets on <a href="https://github.com/Ali623/loopsail/releases">GitHub Releases</a>. Open a terminal in your download folder and run</p>
+<pre>npm install -g ./loopsail.tgz
+loopsail --help</pre>
+<p>Once you see the command list, switch to a folder where you want to keep your projects.</p>
+</section>
+<section class="chapter" id="examples">
+<small>02 / OFFLINE EXAMPLES</small>
+<h2>Watch a failed test lead to a fix</h2>
+<p>Pick one example and use a new folder name. Each demo runs real tests against bundled code. A script introduces a bug, repairs it and fixes a missing section in the README. Expect one failed check and one review request before <strong>READY</strong>. No AI account required.</p>
 <div class="cards">
-<section><h3>Pocket Ledger</h3><p>Open the address printed by the server, create a disposable account and add an expense.</p><pre>loopsail create ledger pocket
+<section><h3>Pocket Ledger</h3><p>What happens if someone bypasses the form and sends a zero-value expense to the API?</p>
+<pre>loopsail create ledger pocket
 cd pocket
-node start.mjs</pre></section>
-<section><h3>Queue</h3><p>Send a task to a local HTTP service and check how it handles empty input.</p><pre>loopsail create queue tickets
+loopsail verify
+node start.mjs</pre>
+<p>Open the address printed by the server. Add a purchase, sign out and create a second account. Its list should be empty. Press Ctrl+C to stop the server. Restarting clears the data.</p></section>
+<section><h3>Queue</h3><p>Can a task with a title made entirely of spaces get into the queue?</p>
+<pre>loopsail create queue tickets
 cd tickets
-node api.mjs</pre></section>
-<section><h3>Hours</h3><p>Summarize a CSV in Python. See a failing test catch a negative time entry.</p><pre>loopsail create hours week
+node checks.mjs</pre>
+<p>Look for <strong>PASS</strong>. The tests reject blank titles, create a task, check a missing task returns 404 and mark the new task complete.</p></section>
+<section><h3>Hours</h3><p>Can you total a timesheet by project and catch negative minutes? Requires Python 3.</p>
+<pre>loopsail create hours week
 cd week
-python3 hours.py sample.csv</pre></section>
+python3 hours.py sample.csv</pre>
+<p>On Windows use <code>python</code> instead of <code>python3</code>. The two Museum guide entries add up to 80 minutes.</p>
+<pre>LoopSail: 1h 15m
+Museum guide: 1h 20m</pre></section>
 </div>
-<p>Run <code>loopsail report</code> inside any example. The example recipes use scripted decisions and real local checks. No AI account required.</p>
+<p>Inside the example folder, run <code>loopsail report</code> and open <code>.loopsail-kit/report.html</code>. Compare the first failed check with the result after the repair.</p>
+</section>
+<section class="chapter" id="project">
+<small>03 / YOUR FIRST PROJECT</small>
+<h2>Plan a feature of your own</h2>
+<p>Start in your project folder. If you already use Git, create a feature branch from an up-to-date main branch before editing files. For a new project, run</p>
+<pre>mkdir shared-expenses
+cd shared-expenses
+loopsail</pre>
+<h3>Choose how to plan</h3>
+<p>Choose <strong>Manual</strong> to answer questions in the terminal. Or select a coding assistant, review the proposed files and open the assistant in the same folder. Follow the planning instructions LoopSail prints. For example, enter <code>/loopsail-start</code> in Claude Code or <code>$loopsail-start</code> in Codex.</p>
+<blockquote>My roommate and I split groceries equally. Let either of us record who paid and how much. If I pay $30 and my roommate pays $10, the app should show that they owe me $10. Reject zero and negative amounts.</blockquote>
+<h3>Review the plan before building</h3>
+<p>After saving the plan, run <code>loopsail next</code>. Check for a task that tests the $10 balance. If it's missing, run <code>loopsail revise "Add a test for unequal payments"</code> and revisit the plan. Run <code>loopsail approve</code> only when you're satisfied.</p>
+<h3>Build and check one task at a time</h3>
+<p>Run <code>loopsail next</code> for the current task. Make the change in this folder and follow the prompts to record your work. At the check step, run <code>loopsail check</code>. If a test fails, fix the cause and repeat the check. After review and final checks, run <code>loopsail verify</code> before sharing your work.</p>
 </section>
 </main><footer><span>LoopSail · Apache-2.0</span><a href="article.html">Read the engineering notes</a></footer>
 <script>
-const parts=location.pathname.split('/').filter(Boolean);
-if(location.hostname.endsWith('.github.io')&&parts[0]&&/^[\w.-]+$/.test(parts[0])){
- const link=document.querySelector('#repo');
- link.href='https://github.com/'+location.hostname.split('.')[0]+'/'+parts[0];link.hidden=false;
-}
 const items=document.querySelectorAll('#log li');
-const notes=[document.querySelector('#detail').textContent,'The developer replaces the complete API file. The runner repeats the same checks.','Two accounts are tested. One account cannot remove an expense belonging to the other.','Code can pass while a new user still cannot run it. The reviewer returns the documentation task.','The complete guide explains how to start the two servers and what happens on restart.','This is a local release candidate. Open the report to inspect the results.'];
+const notes=[document.querySelector('#detail').textContent,'The script changes the API to reject amounts of zero or less. LoopSail reruns the same tests.','Two accounts are tested. One account cannot remove an expense belonging to the other.','Code can pass while a new user still cannot run it. The reviewer returns the documentation task.','The complete guide explains how to start the two servers and what happens on restart.','This is a local release candidate. Open the report to inspect the results.'];
 let index=0;
 document.querySelector('#step').onclick=function(){
  items[index].classList.remove('active');index=(index+1)%items.length;

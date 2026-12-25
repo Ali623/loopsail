@@ -16,7 +16,7 @@ I built LoopSail as a small, open-source command-line tool that keeps those deci
 
 ## Try it in a fresh folder
 
-With Node.js 20 or newer, download the LoopSail installer from the project release. From the directory containing the archive, run
+With Node.js 20 or newer, download the LoopSail installer from [GitHub Releases](https://github.com/Ali623/loopsail/releases). From the directory containing the archive, run
 
 ```sh
 npm install -g ./loopsail.tgz

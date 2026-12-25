@@ -12,6 +12,10 @@ export function scan(root,mode='rescue',fix=false){
     if(/(^|\/)(test[s_./-]|.*[.-](?:test|spec)\.)/i.test(f.path))tests++;
     if(src.length>120&&seen.has(f.hash))add('duplicate file','Compare with '+seen.get(f.hash)+' before consolidating.');
     seen.set(f.hash,f.path);
+    if(mode!=='audit'){
+      const marker=/^<{7,}(?:[ \t]|$)/m.exec(src);
+      if(marker)add('merge marker','Resolve merge conflicts before continuing.',src.slice(0,marker.index).split('\n').length,'block');
+    }
     if(!/\.(py|m?js|ts|jsx|tsx|go|rs|rb|c|java|cpp|php|css|html|kt)$/i.test(f.path))continue;
     if(mode!=='audit'){
       src.split('\n').forEach((line,i)=>{
@@ -19,7 +23,6 @@ export function scan(root,mode='rescue',fix=false){
         if(/\bcatch\s*(?:\([^)]*\))?\s*{\s*}|except(?:\s+\w+)?:\s*pass/.test(line))add('silent failure','Handle the error or explain why ignoring it is safe.',i+1);
         if(/\b(?:assert True|assert\((?:true|1)\)|expect\(true\)\.toBe\(true\))/.test(line))add('weak assertion','Test observable behavior.',i+1);
       });
-      if(src.includes('<<<<<<< '))add('merge marker','Resolve merge conflicts before continuing.',null,'block');
       const adjusted=src.replace(/[ \t]+(?=\r?$)/gm,'');
       if(adjusted!==src){
         add('trailing whitespace','Review before applying. Whitespace can matter inside literals.');
