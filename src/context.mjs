@@ -1,3 +1,4 @@
+import {planningInstructions, pendingPlan, planningExample} from './planning.mjs';
 import {interactive, heading, bold, gold, accent} from './terminal.mjs';
 import {branchGuide} from './branch.mjs';
 import {progress, nextAction} from './guide.mjs';
@@ -14,10 +15,13 @@ export const bridges = {
 export const agreement = [
   '# Working with LoopSail',
   '',
-  'Before starting, run loopsail context and read the complete relevant first-party files. Skip secrets and generated files.',
-  'Use loopsail start for a new plan. In managed work return complete file proposals only. Never apply patches or write project files directly.',
+  'If a runner supplied a work packet, follow its response format and do not call the runner recursively.',
+  planningInstructions,
+  '',
+  '## Development after approval',
+  'In managed work return complete file proposals only. Never apply patches or write project files directly.',
   'Run "loopsail next" in this project to see the goal, current task and remaining checks.',
-  'If a runner already supplied a work packet, follow its response format and do not call the runner recursively.',
+  'Run loopsail context and inspect relevant first-party files. Skip secrets and generated files.',
   'Use the selected project folder. Before implementation, ask the operator to create or confirm a feature branch here. Never leave implementation files in a temporary project.',
   'Work only on the current stage. For manual handoffs read loopsail context --json and loopsail next --json.',
   'For a build handoff return a JSON document with revision and files. Each file has path, base (current hash or null if new) and full content. The operator previews it with loopsail apply FILE --scope PATH.',
@@ -47,7 +51,7 @@ export function connect(root, name) {
 
 export function packet(s, stale = false) {
   const phase = stages[s.stage];
-  const next = nextAction(s, stale, phase.manual);
+  const next = nextAction(s, stale, pendingPlan(s) ? 'Continue in your assistant with loopsail planning.' : phase.manual);
   return {
     version: 1, profile: s.profile, goal: s.goal, stack: s.stack, cycle: s.cycle,
     stage: s.stage, role: phase.role, instruction: phase.instruction, stale,
@@ -56,7 +60,7 @@ export function packet(s, stale = false) {
     taskNumber: s.tasks.length ? s.index + 1 : 0,
     current: s.tasks[s.index] ?? null, checks: s.checks, verification: s.verification,
     feedback: s.feedback, notes: s.notes.slice(-6), blocker: s.blocker,
-    replyExample: phase.example ?? null, next,
+    planDetails:s.planDetails, replyExample: pendingPlan(s) ? planningExample(s) : phase.example ?? null, next,
   };
 }
 
@@ -113,7 +117,7 @@ export function prompt(p) {
 
 export function report(s, stale) {
   const lines = ['# ' + s.goal, '', 'Cycle ' + s.cycle + ' | ' + s.stage + (stale ? ' (files changed)' : ''),
-    'Stack: ' + s.stack, '', '## Tasks'];
+    'Stack: ' + s.stack, ...(s.planDetails ? ['', '## Requirements', s.brief.summary, ...s.brief.criteria, '', s.design] : []), '', '## Tasks'];
   for (const task of s.tasks) lines.push('- [' + (task.done ? 'x' : ' ') + '] ' + task.title,
     '  Acceptance: ' + task.acceptance, '  Work: ' + task.work, '  Review: ' + task.review,
     '  Repair attempts: ' + task.fixes);

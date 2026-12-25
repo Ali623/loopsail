@@ -6,8 +6,8 @@ export function welcomeScreen(columns = 80, unicode = false) {
     : ['+','+','+','+','-','|'];
   const steps = [
     'Choose an assistant or Manual',
-    'Plan -> Approve -> Branch if using Git',
-    'Build -> Check -> Review',
+    'Plan in your assistant or offline',
+    'Approve -> Build -> Check -> Review',
     'Fix failures and repeat for each task',
     'Final checks -> Ready for your review',
   ];
@@ -46,7 +46,7 @@ export function welcomeScreen(columns = 80, unicode = false) {
   }
   rows.push(accent(bl+h.repeat(width)+br));
   if (!wide) rows.push('',subtitle,...steps.map((s,i)=>'0'+(i+1)+'  '+s));
-  rows.push('Git: Push branch -> Pull request -> CI and owner merge');
+  rows.push('Git: Create branch -> Push -> Pull request -> CI and owner merge');
   return rows.join('\n');
 }
 

@@ -1,5 +1,37 @@
 # Extension contracts
 
+## Assistant planning
+
+The selected assistant runs `loopsail planning` in the project directory. This read-only request returns the current stage, saved context, field limits, allowed story roles and an example with the current history revision. If the example is null, follow `loopsail next` and stop submitting plans.
+
+Send the completed JSON object as literal stdin to `loopsail planning -` or save it in a private file outside the project and run `loopsail planning ../brief.json`. Read a fresh request after every submission. The initial request in a folder with no workflow uses revision zero.
+
+```json
+{
+  "revision": 0,
+  "goal": "Track purchases",
+  "summary": "A single household records shared purchases on one device. Bank links are out of scope.",
+  "criteria": ["Saved expenses survive restart", "A zero expense leaves the total unchanged"]
+}
+```
+
+For the plan, copy the revision number from the latest request. This example assumes two history entries.
+
+```json
+{
+  "revision": 2,
+  "stack": "Node.js and SQLite",
+  "architecture": "Store integer cents in SQLite. Validate amounts at the API boundary. Exercise persistence and invalid input with API tests.",
+  "ux": "Show an empty ledger, focus the amount field and keep the typed value visible after a validation error.",
+  "stories": [
+    {"epic":"Capture","title":"Record a purchase","role":"backend","acceptance":"A positive purchase survives restart. Zero returns 400 and creates no row."},
+    {"epic":"Ledger","title":"Display the household total","role":"frontend","acceptance":"Two saved purchases appear once each and the total matches their sum."}
+  ]
+}
+```
+
+LoopSail assigns sequential task IDs and dependencies in story order. Revisions may include updated `requirements` with `summary` and `criteria`. A stale revision or malformed submission leaves saved work unchanged. The planning endpoint cannot configure executable checks, write source files or approve work. An operator must review the content for accuracy and run `loopsail approve`. This interface validates structure and workflow state, not the quality of a model's reasoning.
+
 ## External file handoff
 
 For manual work, inspect `loopsail next --json`, `loopsail context --json` and `loopsail prompt`. A planning response can be submitted through `loopsail submit /path/to/response.json` in a manual cycle. Keep input documents outside your project so that saving them does not invalidate the project revision.

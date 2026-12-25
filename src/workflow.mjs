@@ -100,6 +100,13 @@ export function newCycle(s, goal) {
   record(s, 'started', s.goal);
 }
 
+export const taskRoles = ['designer','frontend','backend','developer','qa','operations'];
+
+export function parseBrief(response) {
+  return { summary: string(response.summary, 'Summary'),
+    criteria: list(response.criteria, 'criteria', 30).map(c => string(c, 'Criterion', 1200)) };
+}
+
 export function result(s, response, actor = 'operator') {
   ensure(!s.blocker, 'Use loopsail answer before continuing.');
   ensure(response && typeof response === 'object' && !Array.isArray(response), 'Expected a JSON object.');
@@ -112,8 +119,7 @@ export function result(s, response, actor = 'operator') {
   const task = s.tasks[s.index];
   switch (s.stage) {
     case 'brief': {
-      s.brief = { summary: string(response.summary, 'Summary'),
-        criteria: list(response.criteria, 'criteria', 30).map(c => string(c, 'Criterion', 1200)) };
+      s.brief = parseBrief(response);
       record(s, 'brief', s.brief.summary, { actor, criteria: s.brief.criteria });
       s.stage = 'plan';
       return;
@@ -121,7 +127,7 @@ export function result(s, response, actor = 'operator') {
     case 'plan': {
       const tasks = list(response.tasks, 'tasks', 50).map((t,i) => ({
         id: 'T'+(i+1), depends: i ? ['T'+i] : [],
-        role: ['designer','frontend','backend','developer','qa','operations'].includes(t?.role) ? t.role : 'developer',
+        role: taskRoles.includes(t?.role) ? t.role : 'developer',
         title: string(t?.title, 'Task title', 500), acceptance: string(t?.acceptance, 'Task acceptance', 2000),
         fixes: 0, done: false, work: '', review: '',
       }));

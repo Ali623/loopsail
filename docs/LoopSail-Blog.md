@@ -60,9 +60,9 @@ That small experiment captures the reason I wanted a workflow that could outlive
 
 ## How I use it on a new project
 
-In an empty directory I run `loopsail install` and choose one assistant or manual mode. Then I run `loopsail start`.
+In an empty directory I run `loopsail install` and choose one assistant or manual mode. I plan in the assistant with the installed instructions or use the offline questionnaire in manual mode.
 
-I can take a short questionnaire or make more detailed choices about architecture, data, design and hosting. I get a proposed plan before implementation. If I'm working with someone else, I can share a reduced copy of the plan while keeping raw logs local.
+I can discuss architecture, data, design and hosting. I get a proposed plan before implementation. If I'm working with someone else, I can share a reduced copy of the plan while keeping raw logs local.
 
 In the experimental Linux runner, one provider can take on developer, QA, security and review roles in separate sessions. A worker proposes complete files. The coordinator checks the expected file hash and the paths I authorized before writing. My test command runs against a separate copy.
 
