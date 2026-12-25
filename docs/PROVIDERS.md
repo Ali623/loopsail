@@ -6,10 +6,10 @@ Run `loopsail install` in the target directory. The prompt marks executable name
 |---|---|---|
 | [Claude Code](https://code.claude.com/docs/en/overview) | CLAUDE.md and `loopsail` and `loopsail-start` skills under `.claude/skills/` | Native planning or experimental managed role |
 | [Codex](https://developers.openai.com/codex/) | AGENTS.md and `loopsail` and `loopsail-start` skills under `.agents/skills/` | Native planning or experimental managed role |
-| [Gemini CLI](https://geminicli.com/) | GEMINI.md | File handoff |
-| [OpenCode](https://opencode.ai/) | AGENTS.md | File handoff |
-| [Aider](https://aider.chat/) | CONVENTIONS.md | File handoff |
-| [GitHub Copilot](https://github.com/features/copilot) | .github/copilot-instructions.md | File handoff |
+| [Gemini CLI](https://geminicli.com/docs/cli/custom-commands/) | GEMINI.md and `.gemini/commands/loopsail-start.toml` | `/loopsail-start` |
+| [OpenCode](https://opencode.ai/docs/commands) | AGENTS.md and `.opencode/commands/loopsail-start.md` | `/loopsail-start` |
+| [Aider](https://aider.chat/docs/usage/commands.html) | CONVENTIONS.md and `.aider.loopsail-start` | `/load .aider.loopsail-start` |
+| [GitHub Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills) | .github/copilot-instructions.md and `.github/skills/loopsail-start/SKILL.md` | `/loopsail-start` |
 | Generic | LoopSail.md | File handoff or custom worker |
 | Manual | Local configuration only | Human workflow |
 
@@ -18,13 +18,21 @@ Open your assistant in the project directory and ask it to follow the LoopSail i
 ## Plan inside your assistant
 
 1. Run `loopsail` in the target directory. After setup, open the selected assistant in that same folder. LoopSail does not start a provider process or handle its credentials for this workflow.
-2. In [Claude Code](https://code.claude.com/docs/en/skills), enter `/loopsail-start`. In [Codex](https://developers.openai.com/codex/skills/), mention `$loopsail-start`. These are assistant inputs. For other clients, ask "Read the LoopSail instructions in this project and start planning with me." Include the file from the table if the client needs it.
+2. In [Claude Code](https://code.claude.com/docs/en/skills), enter `/loopsail-start`. In [Codex](https://developers.openai.com/codex/skills/), mention `$loopsail-start`. For Gemini CLI, OpenCode and GitHub Copilot CLI, enter `/loopsail-start`. For Aider, follow the ask-mode steps below. These are assistant inputs. For generic clients, ask "Read the LoopSail instructions in this project and start planning with me." Include the file from the table if the client needs it.
 3. Discuss the goal, constraints and acceptance criteria. The assistant uses the [planning protocol](DRIVERS.md#assistant-planning) to save a brief and then an ordered plan. Review the results with `loopsail next`. You can inspect the structured plan with `loopsail plan`.
 4. Request changes with `loopsail revise "Explain account isolation"` and invoke the skill again, or personally run `loopsail approve`. Keep authority over trusted check commands and control which commands your assistant may run. A local CLI cannot authenticate who operates your terminal.
 
 For older projects, run `loopsail configure` and select the assistant again. Reload the assistant session. If the project already has a questionnaire plan awaiting approval, use `loopsail revise "Revisit the requirements and split the work into testable stories"` to replace it through the assistant. Existing projects stay in their current stage until you act.
 
 If a skill is missing or the client cannot discover it, ask it to follow the planning section of `loopsail instructions`. When command execution is unavailable, the operator can transfer the JSON as described in the protocol. Never paste secrets into a session. Only share source you are authorized to send. Model usage follows your provider's account settings.
+
+### Reloading project commands
+
+In Gemini CLI, use `/commands reload`. In Copilot CLI, use `/skills reload`. Restart OpenCode from the project root. If you have an older LoopSail installation, run `loopsail configure` first. If you edited the command or skill, LoopSail preserves it and falls back to the instruction file. Review any existing command before invoking it.
+
+### Aider ask mode
+
+In Aider, enter `/load .aider.loopsail-start`. This loads a saved command sequence, switches to ask mode and sends a planning prompt to your configured model. Run `loopsail planning` in another terminal and share the request with Aider. Save each JSON response in a private file outside the project. Run `loopsail planning ../brief.json`, then share the next request and submit the plan the same way. Stop at confirmation and review with `loopsail next`. You control the commands and approval.
 
 ## Managed execution
 

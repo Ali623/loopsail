@@ -95,9 +95,7 @@ test('Claude to Codex switch cleans owned skills, respects edited files and keep
 
 test('instruction-only clients and collisions get a usable handoff and an offline option',t=>{
   const {file,run,install}=fixture(t);
-  for(const name of ['gemini','opencode','aider','copilot','generic']){
-    assert.match(install(name),/start LoopSail planning/);
-  }
+  assert.match(install('generic'),/start LoopSail planning/);
   fs.writeFileSync(file('CLAUDE.md'),'custom rules');
   const dir=file('.claude/skills/loopsail-start');
   fs.mkdirSync(dir,{recursive:true});
@@ -144,4 +142,59 @@ test('native planning survives a new cycle without reusing the last design',t=>{
   assert.equal(pending.goal,'Export purchases');
   assert.equal(pending.previous,null);
   assert.match(run(['next']),/\$loopsail-start/);
+});
+
+const integrations = [
+  ['gemini','.gemini/commands/loopsail-start.toml','/loopsail-start'],
+  ['opencode','.opencode/commands/loopsail-start.md','/loopsail-start'],
+  ['copilot','.github/skills/loopsail-start/SKILL.md','/loopsail-start'],
+  ['aider','.aider.loopsail-start','/load .aider.loopsail-start']
+];
+
+for (const [provider,entry,invoke] of integrations) {
+  test(provider+' installs a planning shortcut and preserves user edits',t=>{
+    const {file,run,install}=fixture(t);
+    const target=file(entry);
+    run(['install','--agent',provider,'--dry-run']);
+    assert.equal(fs.existsSync(target),false);
+    assert.ok(install(provider).includes('In the assistant, enter '+invoke));
+    const body=fs.readFileSync(target,'utf8');
+    assert.match(body,/Only the operator runs loopsail approve/);
+    if(provider==='gemini') {
+      const prompt=JSON.parse(body.split('\nprompt = ')[1]);
+      assert.match(prompt,/loopsail planning -/);
+      assert.doesNotMatch(prompt,/!\{|@\{|\{\{args\}\}/);
+    } else if(provider==='aider') {
+      const lines=body.trim().split('\n');
+      assert.equal(lines.length,2);
+      assert.equal(lines[0],'/chat-mode ask');
+      assert.match(lines[1],/^\/ask .*Never run shell commands/);
+    } else {
+      assert.match(body,/^---\n[\s\S]*description: .+\n---\n/);
+      if(provider==='copilot') assert.match(body,/name: loopsail-start\n/);
+      assert.doesNotMatch(body,/allowed-tools:|!\x60/);
+    }
+    assert.ok(run(['start']).includes(invoke));
+    fs.writeFileSync(target,'My own instructions');
+    const fallback=install(provider);
+    assert.doesNotMatch(fallback,/In the assistant, enter/);
+    assert.match(fallback,/start LoopSail planning/);
+    run(['uninstall','--yes']);
+    assert.equal(fs.readFileSync(target,'utf8'),'My own instructions');
+  });
+}
+
+test('changing assistants removes only owned shortcuts and resumes the brief', t=>{
+  const {file,run,install,submit,request}=fixture(t);
+  install('gemini');
+  submit(brief);
+  for (const [i,[provider,entry,invoke]] of integrations.entries()) {
+    run(['configure','--agent',provider,'--yes']);
+    if(i) assert.equal(fs.existsSync(file(integrations[i-1][1])),false);
+    assert.ok(fs.existsSync(file(entry)));
+    assert.ok(run(['next']).includes(invoke));
+  }
+  run(['uninstall','--yes']);
+  assert.equal(fs.existsSync(file('.aider.loopsail-start')),false);
+  assert.equal(request().brief.summary,brief.summary);
 });

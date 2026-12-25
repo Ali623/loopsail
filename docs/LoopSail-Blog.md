@@ -1,77 +1,82 @@
-# I made the first test fail on purpose. Here’s why I built LoopSail.
+# Why I built LoopSail
 
-A person enters €0.00 in an expense tracker. The browser refuses it, but the API accepts it. The screen looks finished. The rule is still broken.
+Imagine opening a project on Monday morning. On Friday, your coding assistant said the expense tracker was ready. You remember testing a purchase. Did you also check whether another person could see it?
 
-That’s the first thing you’ll see go wrong in Pocket Ledger, a small web app I bundled with LoopSail. I put the mistake there deliberately. I wanted anyone trying the tool to watch a failure travel from a real test, back to a repair step, and through a second round of checks.
+You could scroll back through the conversation. You could run the tests again. First, though, you'd need to remember which tests you ran and what you agreed the app should do.
 
-You can try the whole sequence on a laptop without signing into an AI service.
+I built LoopSail because I wanted to answer those questions from the project folder. LoopSail is an open-source command-line tool that keeps the plan, tasks and check results together. When I come back, I run `loopsail next` to see where I left off.
 
-## The question that started it
+## Start with a decision that changes the design
 
-When a coding assistant says “done,” what should I check before I trust the result?
+"Build an expense tracker" sounds like a clear request. Now ask who should see each purchase.
 
-An experienced developer might read the diff, inspect the test cases and run a few requests against the API. Someone building their first app may have no idea where to start. Even on a team, the evidence often lives in one person's chat window.
+Roommates splitting groceries need to see the same expenses. Someone keeping a personal spending diary expects their purchases to stay private. Both apps might have an identical form for adding a purchase. They need very different rules for sharing it.
 
-I built LoopSail as a small, open-source command-line tool that keeps those decisions and test results with the project. It has a simple rule. A failed check sends the task back for repair with the actual output attached. A reviewer can send it back too.
+For the personal version, I'd start with this request.
 
-## Try it in a fresh folder
+> I want to record my spending and see my total. When I sign out and someone else signs in, they should see only their own purchases.
 
-With Node.js 20 or newer, download the LoopSail installer from the project release. From the directory containing the archive, run
+That gives me a way to judge the first version. I can record a purchase in one account, switch accounts and check that the second account is empty. Then I can switch back and make sure my purchase is still there.
+
+## Turn that decision into a task
+
+With LoopSail installed, run `loopsail` in your project folder. Choose a coding assistant, review the files LoopSail proposes to add and open the assistant in that same folder. Follow the planning instructions shown in the terminal. If you prefer to work on your own, choose **Manual** and answer the questions there.
+
+Once the plan is saved, run `loopsail next`. I'd look for a task that covers the two-account check. If the plan only says "add sign-in", I'd ask for a revision.
+
+```sh
+loopsail revise "Test that each account can see only its own purchases"
+```
+
+Return to planning, then review the updated tasks. When the plan matches what you want, run `loopsail approve` yourself.
+
+If you use Git, start a feature branch before implementing the task. Work in the project folder and follow `loopsail next` through the build, checks and review. If a check fails, LoopSail keeps the output with the task so you or your assistant can investigate and try again.
+
+## Try a repair in Pocket Ledger
+
+Pocket Ledger is a small expense tracker bundled with LoopSail. You can try it without an AI account. The demo uses a script for the edits and review, and runs real tests against the app.
+
+With Node.js 20 or newer and npm installed, download **loopsail.tgz** from [GitHub Releases](https://github.com/Ali623/loopsail/releases). Open a terminal in your download folder and run
 
 ```sh
 npm install -g ./loopsail.tgz
+```
+
+Move to a directory where you want to keep the demo. Use a fresh folder name for `pocket`.
+
+```sh
 loopsail create ledger pocket
 cd pocket
 loopsail report
 ```
 
-If you are working from a source checkout, run `npm install -g .` inside the repository first. Then run the last three commands above from a directory where you want your demo project.
+**The first test failure is intentional.** Pocket Ledger requires every purchase to cost more than zero. The form already rejects a purchase of zero euros. But what happens if another program sends that amount straight to the server, skipping the form?
 
-Here’s what to look for in the report.
+The test does exactly that. The first version saves the purchase. The script corrects the server's validation rule, then LoopSail runs the same test again. This time the server rejects the purchase.
 
-| Event | Why it matters |
-|---|---|
-| A check fails | The test sends zero cents directly to the running API. The first draft accepts it. |
-| The implementation changes | The corrected rule rejects zero and negative amounts. |
-| The API tests pass | The same tests check account separation, input validation and sign-out. |
-| Review requests a change | The README has a title, but a new user still cannot run the project from those instructions. |
-| The final checks pass | The report ties the result to the project files that were checked. |
+Open `.loopsail-kit/report.html` to see both attempts. Look for a second repair after the tests pass. The reviewer finds that the README has a title but no instructions for starting the app. That's a problem a new user would notice immediately, even though every calculation works.
 
-Now try the app.
+## Check the privacy rule yourself
+
+Once the demo reaches **READY**, run these commands from the `pocket` folder.
 
 ```sh
 loopsail verify
 node start.mjs
 ```
 
-Open the address printed by the server in your browser. Create a disposable account, record an expense, sign out and use a second account. You should see an empty list. Restarting the server clears the demo data.
+Open the address printed by the server in your browser. Use disposable accounts and sample data.
 
-The example uses bundled source files and a scripted reviewer. The tests make real HTTP requests. I chose a repeatable demonstration so anyone can examine exactly what failed and how the runner responded. It tells us nothing about which AI model writes the best software.
+1. Create an account and record a grocery purchase for 12 euros.
+2. Sign out and create a second account. Its purchase list should be empty.
+3. Sign back in to the first account. The grocery purchase should still be there.
 
-## What happens when the code changes?
+Keep the server running while you switch accounts. Press Ctrl+C when you're finished. Restarting the demo clears its data.
 
-Stop the demo and change a visible label in `frontend/index.html`. Run `loopsail verify` again.
+## Pick up where you left off
 
-LoopSail should pause because the current files no longer match the earlier result. It's a useful interruption. A test from yesterday cannot tell you whether today's edited files still work.
+Close the terminal, open a new one in the same project folder and run `loopsail next`. For the finished demo, you can revisit the report. In a project that's still underway, you'll see the next step for the current task.
 
-To check the change, run `loopsail reopen`, then `loopsail check`. Review the label in the browser. If it looks right, record what you actually checked with `loopsail done "Reviewed the updated label"`, run `loopsail check` once more, and verify again.
+That's what I wanted on Monday morning. I can see what we agreed to build, which checks ran and what still needs my attention.
 
-That small experiment captures the reason I wanted a workflow that could outlive a chat session.
-
-## How I use it on a new project
-
-In an empty directory I run `loopsail install` and choose one assistant or manual mode. I plan in the assistant with the installed instructions or use the offline questionnaire in manual mode.
-
-I can discuss architecture, data, design and hosting. I get a proposed plan before implementation. If I'm working with someone else, I can share a reduced copy of the plan while keeping raw logs local.
-
-In the experimental Linux runner, one provider can take on developer, QA, security and review roles in separate sessions. A worker proposes complete files. The coordinator checks the expected file hash and the paths I authorized before writing. My test command runs against a separate copy.
-
-There are real trade-offs. Complete files cost more context. The restricted environment excludes installed project dependencies and large source trees. The network remains accessible. The live provider integrations still need field testing. I use manual handoffs when those limits matter.
-
-## What I would like to learn from other builders
-
-Try the demo, then try the read-only `loopsail rescue` command on a small project you know well. See if its suggestions match the work you would do first.
-
-The most useful feedback is a concrete example. Which step made you open the source to figure out what to do next? Which check would you add before trusting the application? A small reproduction without personal data is enough.
-
-If you want a smaller starting point, run `loopsail create hours timesheet` with Python 3 installed. The same loop checks a CSV utility in a completely different language.
+[Try the other examples](index.html#examples) or [start your own project](index.html#project).

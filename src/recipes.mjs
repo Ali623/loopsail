@@ -9,10 +9,11 @@ import {auto} from './runner.mjs';
 import {page} from './project.mjs';
 import {dashboard} from './visual.mjs';
 
+const python=process.platform==='win32'?'python':'python3';
 const recipes={
   ledger:['Pocket Ledger','Run a browser expense ledger with per-account data and a separate API.','backend/server.mjs','cents<=0','cents<0','node start.mjs'],
   queue:['Queue','Reject blank tasks and allow tasks to be completed through an HTTP API.','api.mjs','!title.trim()','!title','node api.mjs'],
-  hours:['Hours','Group CSV minutes by project and reject negative time.','hours.py','minutes < 0','minutes < -5','python3 hours.py sample.csv']
+  hours:['Hours','Group CSV minutes by project and reject negative time.','hours.py','minutes < 0','minutes < -5',python+' hours.py sample.csv']
 };
 export async function make(kind,dir,log=console.log){
   ensure(Object.hasOwn(recipes,kind),'Use create ledger, queue or hours followed by a fresh directory.');
@@ -23,7 +24,7 @@ export async function make(kind,dir,log=console.log){
   const sources=inventory(base,true).files;
   ensure(sources.some(f=>f.path===bad&&f.content.includes(good)),'Example sources incomplete.');
   const store=new Store(dir);
-  const state=create(goal,kind==='hours'?'Python':'JavaScript',kind==='hours'?[[process.platform==='win32'?'python':'python3','-B','checks.py']]:[['node','checks.mjs']]);
+  const state=create(goal,kind==='hours'?'Python':'JavaScript',kind==='hours'?[[python,'-B','checks.py']]:[['node','checks.mjs']]);
   const tasks=[{title:'Build '+name,acceptance:goal,role:kind==='hours'?'developer':'backend'},
     {title:'Document first run',acceptance:'Supply a tested startup command and explain limits.'}];
   const worker={label:'offline recipe',async respond(p){
