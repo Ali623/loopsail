@@ -71,3 +71,20 @@ test('redirected output stays plain and explicit install stops before planning',
   assert.equal(packet.stage,'confirm');
   assert.match(packet.next,/loopsail approve/);
 });
+
+test('sailboat stays inside a rectangular frame at common terminal widths', async () => {
+  const {welcomeScreen} = await import('../src/guide.mjs');
+  for(const columns of [16,32,48,65,66,80,120]) {
+    for(const unicode of [true,false]) {
+      const lines = welcomeScreen(columns,unicode).replace(/\x1b\[[\d;]*m/g,'').split('\n');
+      const end = lines.findIndex((line,i)=>i>0 && line.startsWith(unicode?'\u2570':'+'));
+      assert.ok(end>4);
+      const frame = lines.slice(0,end+1);
+      assert.ok(frame.every(line=>line.length===frame[0].length && line.length<columns));
+      assert.match(frame.join('\n'),/\|>[\s\S]*\\_____.*\//);
+      assert.match(frame.join('\n'),/LoopSail/);
+      assert.match(lines.join('\n'),/Build -> Check -> Review/);
+    }
+  }
+  assert.match(welcomeScreen(10),/LoopSail/);
+});

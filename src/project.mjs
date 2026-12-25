@@ -85,7 +85,7 @@ export async function install(root,cmd,o) {
   let provider=o.agent;
   if(cmd==='uninstall') provider='manual';
   else if(!provider) {
-    console.log(heading('Project setup','01 / Assistant')+'\n  '+root);
+    console.log(heading('Project setup','01 / Assistant').trimStart()+'\n  '+root);
     const items=Object.entries(names).map(([key,label])=>[key,(label.padEnd(20)+
       (key==='manual'?'No AI account needed':locate(key)?'Detected':'')).trimEnd()]);
     provider=await dialog((_,pick)=>pick('How would you like to work?',items,'',false,

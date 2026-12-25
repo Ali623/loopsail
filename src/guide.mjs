@@ -1,18 +1,56 @@
-import {heading,accent} from './terminal.mjs';
+import {accent, gold, interactive} from './terminal.mjs';
 
-export const welcome = [
-  heading('Your first project'),
-  '',
-  '  '+accent('01')+'  Choose an assistant or Manual',
-  '  '+accent('02')+'  Describe your goal and approve the plan',
-  '  '+accent('03')+'  Create a feature branch if using Git',
-  '  '+accent('04')+'  Build -> Check -> Review',
-  '       ^        |        |',
-  '       +-- Fix <+--------+  if needed',
-  '  '+accent('05')+'  Final checks -> Ready for your review',
-  '',
-  '  Git: Push branch -> Pull request -> CI and owner merge',
-].join('\n');
+export function welcomeScreen(columns = 80, unicode = false) {
+  const [tl,tr,bl,br,h,v] = unicode
+    ? ['\u256d','\u256e','\u2570','\u256f','\u2500','\u2502']
+    : ['+','+','+','+','-','|'];
+  const steps = [
+    'Choose an assistant or Manual',
+    'Plan -> Approve -> Branch if using Git',
+    'Build -> Check -> Review',
+    'Fix failures and repeat for each task',
+    'Final checks -> Ready for your review',
+  ];
+  const boat = [
+    '        |>',
+    '       /|\\',
+    '      / | \\',
+    '     /  |  \\',
+    '    /___|___\\',
+    '  \\_____|_____/',
+    '   ~~~     ~~~',
+  ];
+  const title = 'LoopSail';
+  const subtitle = 'Your first project';
+  const wide = columns >= 66;
+  const width = wide ? 62 : Math.min(42, columns-4);
+  if (width < 12) return [accent(title),subtitle,...steps].join('\n');
+
+  const rows = [accent(tl+h.repeat(width)+tr)];
+  function row(left, right='', style=gold) {
+    const gap = wide ? 19 : Math.floor((width-left.length)/2);
+    const start = wide ? left.padEnd(gap) : left.padStart(gap+left.length);
+    const label = right.startsWith(title) ? accent(title)+right.slice(title.length) : right;
+    rows.push(accent(v)+style(start)+label+' '.repeat(width-start.length-right.length)+accent(v));
+  }
+  if (wide) {
+    row(boat[0],title+'   /   '+subtitle);
+    row(boat[1]);
+    steps.forEach((step,i)=>row(boat[i+2],'0'+(i+1)+'  '+step,i<3?gold:accent));
+  } else {
+    row('   |>  ');
+    row('  /|\\  ');
+    row(' /_|_\\ ');
+    row('\\_____/','',accent);
+    row(title,'',accent);
+  }
+  rows.push(accent(bl+h.repeat(width)+br));
+  if (!wide) rows.push('',subtitle,...steps.map((s,i)=>'0'+(i+1)+'  '+s));
+  rows.push('Git: Push branch -> Pull request -> CI and owner merge');
+  return rows.join('\n');
+}
+
+export const welcome = welcomeScreen(process.stdout.columns, interactive);
 
 const phases = [
   ['Plan', ['brief','plan']],
