@@ -1,3 +1,4 @@
+import {progress, nextAction} from './guide.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { display, ensure, exists } from './util.mjs';
@@ -43,12 +44,7 @@ export function connect(root, name) {
 
 export function packet(s, stale = false) {
   const phase = stages[s.stage];
-  let next = phase.manual;
-  if (s.blocker) next = 'loopsail answer "Your decision"';
-  if (!s.checks.length && ['check','final'].includes(s.stage)) {
-    next = 'loopsail check --check "your test command"   or   loopsail check --manual "What you verified"';
-  }
-  if (stale) next = 'loopsail reopen';
+  const next = nextAction(s, stale, phase.manual);
   return {
     version: 1, profile: s.profile, goal: s.goal, stack: s.stack, cycle: s.cycle,
     stage: s.stage, role: phase.role, instruction: phase.instruction, stale,
@@ -68,9 +64,13 @@ export function status(p) {
 }
 
 export function handoff(p) {
-  const lines = ['# ' + status(p), '', 'Stack: ' + p.stack, p.instruction];
+  const lines = ['# ' + status(p), progress(p.stage), '', 'Stack: ' + p.stack,
+    p.stale ? 'Check the changed files before continuing.' : p.blocker ? 'Resolve the open question before continuing.' : p.instruction];
   if (p.brief) lines.push('', '## Acceptance', p.brief.summary, ...p.brief.criteria.map(c => '- ' + c));
-  if (p.design) lines.push('', '## Plan', p.design, ...p.tasks.map((t, i) =>
+  if (p.current && !['confirm','plan','ready'].includes(p.stage)) {
+    lines.push('', '## Current task', p.current.title, 'Success means: ' + p.current.acceptance);
+  }
+  if (p.design && ['confirm','plan','ready'].includes(p.stage)) lines.push('', '## Plan', p.design, ...p.tasks.map((t, i) =>
     (t.done ? '[x] ' : '[ ] ') + (i + 1) + '. ' + t.title + ' | ' + t.acceptance));
   if (p.current?.work) lines.push('', 'Latest change: ' + p.current.work);
   if (p.checks.length) lines.push('', 'Checks: ' + p.checks.map(display).join(' / '));

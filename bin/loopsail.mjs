@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { welcome } from '../src/guide.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
@@ -18,6 +19,7 @@ import { demo } from '../src/demo.mjs';
 const version = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url))).version;
 const help = `LoopSail | A workflow for building software in any language
 
+  loopsail guide                  Show the first-project flowchart
   loopsail install                Choose the assistant and install project instructions
   loopsail start                  Guided questionnaire, theme and approval
   loopsail create ledger DIR      Runnable offline project (also queue and hours)
@@ -127,6 +129,7 @@ async function main() {
   let [cmd, value, ...more] = positionals;
   const root = path.resolve(opts.project || '.');
   if (opts.help || cmd === 'help') return log(help);
+  if (cmd === 'guide') return log(welcome);
   if (opts.version) return log(version);
   if (!cmd) {
     if (workflowDir(root)) cmd = 'next';
@@ -171,7 +174,6 @@ async function main() {
     log('Started in ' + root);
     if (!opts.auto) {
       log(handoff(packet(state)));
-      log('For managed automation use loopsail run --scope src' + (state.checks.length ? '' : ' --check "your test command"'));
       return;
     }
     cmd = 'auto';
@@ -205,7 +207,7 @@ async function main() {
         throw new Stop('Verification failed. ' + bad.output);
       }
       guard(s, fingerprint(store.root));
-      return log('PASS | ' + s.tasks.length + ' tasks | ' + runs.length + ' automated checks.');
+      return log('PASS | ' + s.tasks.length + ' tasks | ' + runs.length + ' automated checks.\nNext: loopsail report');
     }
     if (cmd === 'auto') {
       ensure(!s.managed,'This cycle uses managed execution. Use loopsail run.');
