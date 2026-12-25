@@ -1,3 +1,4 @@
+import {interactive, heading, bold, gold, accent} from './terminal.mjs';
 import {branchGuide} from './branch.mjs';
 import {progress, nextAction} from './guide.mjs';
 import fs from 'node:fs';
@@ -66,24 +67,30 @@ export function status(p) {
 }
 
 export function handoff(p, root) {
-  const lines = ['# ' + status(p), progress(p.stage), '', 'Stack: ' + p.stack,
+  const section = name => interactive ? accent(name) : '## ' + name;
+  const lines = [interactive ? heading(p.stage==='confirm'?'Review your plan':p.role)+'\n  '+bold(p.goal) : '# ' + status(p),
+    interactive ? '  '+gold(progress(p.stage)) : progress(p.stage), '', 'Stack: ' + p.stack,
     p.stale ? 'Check the changed files before continuing.' : p.blocker ? 'Resolve the open question before continuing.' : p.instruction];
   if (root) lines.push('',branchGuide(root,p));
-  if (p.brief) lines.push('', '## Acceptance', p.brief.summary, ...p.brief.criteria.map(c => '- ' + c));
-  if (p.current && !['confirm','plan','ready'].includes(p.stage)) {
-    lines.push('', '## Current task', p.current.title, 'Success means: ' + p.current.acceptance);
+  if (p.brief && !interactive) lines.push('', '## Acceptance', p.brief.summary, ...p.brief.criteria.map(c => '- ' + c));
+  else if (p.brief) {
+    const goals = [...new Set([p.brief.summary,...p.brief.criteria])].filter(c=>c!==p.goal);
+    if(goals.length) lines.push('', section('Acceptance'), ...goals.map(c => '- ' + c));
   }
-  if (p.design && ['confirm','plan','ready'].includes(p.stage)) lines.push('', '## Plan', p.design, ...p.tasks.map((t, i) =>
-    (t.done ? '[x] ' : '[ ] ') + (i + 1) + '. ' + t.title + ' | ' + t.acceptance));
+  if (p.current && !['confirm','plan','ready'].includes(p.stage)) {
+    lines.push('', section(interactive ? 'Current task '+p.taskNumber+' of '+p.tasks.length : 'Current task'), p.current.title, 'Success means: ' + p.current.acceptance);
+  }
+  if (p.design && ['confirm','plan','ready'].includes(p.stage)) lines.push('', section('Plan'), p.design, ...p.tasks.map((t, i) =>
+    (t.done ? '[x] ' : '[ ] ') + (i + 1) + '. ' + t.title + (interactive ? '\n      ' : ' | ') + t.acceptance));
   if (p.current?.work) lines.push('', 'Latest change: ' + p.current.work);
   if (p.checks.length) lines.push('', 'Checks: ' + p.checks.map(display).join(' / '));
   if (p.verification) lines.push('Last verification: ' +
     (p.verification.manual ? 'manual: ' + p.verification.manual : 'automated, passed'));
-  if (p.feedback) lines.push('', '## Feedback (' + p.feedback.kind + ')', p.feedback.message);
+  if (p.feedback) lines.push('', section('Feedback (' + p.feedback.kind + ')'), p.feedback.message);
   for (const note of p.notes) lines.push('', (note.question ? note.question + '\n' : '') + 'Note: ' + note.message);
   if (p.blocker) lines.push('', 'Question: ' + p.blocker);
   if (p.stale) lines.push('', 'Files changed after the checks. Reopen this task before accepting it.');
-  lines.push('', 'Next: ' + p.next);
+  lines.push('', interactive ? gold('Next')+'  '+bold(p.next) : 'Next: ' + p.next);
   return lines.join('\n');
 }
 

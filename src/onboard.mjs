@@ -1,5 +1,6 @@
 import {welcome} from './guide.mjs';
-import {dialog,read,save,page} from './project.mjs';
+import {dialog,heading,gold} from './terminal.mjs';
+import {read,save,page} from './project.mjs';
 import {detect} from './stack.mjs';
 import {create,result} from './workflow.mjs';
 import {argv,ensure,string} from './util.mjs';
@@ -24,6 +25,12 @@ const labels={
  hosting:'Where will it run?',review:'Who approves changes?',ops:'Which operations should we plan for?'
 };
 const names={solo:'Just me',modular:'One app with separate modules',existing:'Keep existing architecture',single:'Single repository',multiple:'Separate repositories',required:'Account required',guided:'Guide me through each stage',developer:'I will choose the tools',autonomous:'Continue after approval within limits'};
+const friendly = {cli:'Command line',api:'API',web:'Web app',quick:'Quick setup',detail:'Custom setup','small-team':'Small team',auto:'Use suggestions'};
+function readable(value) {
+  if (Object.hasOwn(friendly,value)) return friendly[value];
+  if (Object.hasOwn(names,value)) return names[value];
+  return value.replaceAll('-',' ').replace(/^./, c=>c.toUpperCase());
+}
 const visual=t=>['web','mobile','desktop'].includes(t);
 function guess(goal){
   const g=goal.toLowerCase();
@@ -50,24 +57,26 @@ async function collect(root,det){
         ...(a.team&&a.team!=='solo'?['review']:[]),'check','finish'];
       const k=keys[step];
       if(resume&&a[k]!==undefined&&k!=='finish'){step++;continue;}
+      if(resume && step) console.log('  Resuming from your saved answers.');
       resume=false;
-      console.log('\nSetup / Question '+(step+1)+'   [b] Back   [q] Save and quit');
+      const section=k==='finish'?'Review choices':step<3?'Project brief':a.route==='quick'?'Quick setup':'Custom setup';
+      console.log(heading(section, 'Step '+(step+1)+(a.route==='quick'?' of '+keys.length:'')));
       let value;
-      if(k==='route')value=await pick('How much setup would you like?', [['quick','Recommend a starting plan'],['detail','Choose individual settings']],'',true);
+      if(k==='route')value=await pick('How much setup would you like?', [['quick','Recommend a starting plan'],['detail','Choose individual settings']],'',true,a.route==='detail'?1:0);
       else if(k==='finish'){
-        console.log('\nYour choices');
+        console.log('');
         for(const key of keys.slice(0,-1)){
           const answer=a[key];
-          console.log('  '+key.padEnd(14)+(answer ? (Object.hasOwn(names,answer)?names[answer]:answer) : key==='check'?'Manual verification':'Use suggested settings'));
+          console.log('  '+gold(readable(key).padEnd(16))+(answer ? (options[key] || ['route','details'].includes(key) ? readable(answer):answer) : key==='check'?'Manual verification':'Use suggested settings'));
         }
         value=await pick('Prepare this plan?', [['plan','Create plan for approval'],['restart','Review from beginning']],'',true);
         if(value==='plan')return a;
         if(value==='restart'){step=0;continue;}
-      } else if(k==='details')value=await pick('Technical decisions',[['auto','Recommend for me'],['custom','Choose architecture, tools and hosting']],'The plan explains the defaults. You can revise them.',true);
+      } else if(k==='details')value=await pick('Technical decisions',[['auto','Recommend for me'],['custom','Choose architecture, tools and hosting']],'The plan explains the defaults. You can revise them.',true,a.details==='custom'?1:0);
       else if(k==='features') {
         const choices=['search','export','notifications','roles','payments','uploads'];
         console.log(choices.map((v,i)=>(i+1)+' '+v).join(' · '));
-        value=await ask('Features, comma-separated numbers [none]');
+        value=await ask('Features, comma-separated numbers [none]   b back   q save and quit');
         if(!['b','q',''].includes(value)){
           const selected=value.split(',').map(n=>choices[Number(n)-1]);
           if(selected.some(x=>!x))continue;
@@ -76,13 +85,16 @@ async function collect(root,det){
       } else if(options[k]){
         const [first,why]=recommendation(k,a,det);
         const items=[...new Set([first,...options[k]])];
-        value=await pick(labels[k]+(a[k]?' (saved '+a[k]+')':''),items.map(v=>[v,names[v]||v]),why,true);
+        value=await pick(labels[k],items.map(v=>[v,readable(v)]),why,true,Math.max(0,items.indexOf(a[k])));
       } else {
         const q={goal:'What would you like to build or change?',stack:'Language or framework',budget:'Monthly hosting limit, if any',check:'Trusted test command. Leave blank for manual checks'}[k];
         const def=k==='check'?'':a[k]||'';
         if(k==='check' && (a.check||det.suggestions[0])) console.log('Enter a trusted command to use it. Suggested: '+(a.check||det.suggestions[0].join(' ')));
-        value=await ask(q+(def?' ['+def+']':'')+' (q saves)')||def||'';
-        if(k==='goal'&&!value)continue;
+        console.log('  '+q);
+        if(k==='goal') console.log('  Example: Track shared expenses and export a monthly CSV.');
+        console.log('  '+(step?'b back   ':'')+'q save and quit');
+        value=await ask(def?'['+def+']':'')||def||'';
+        if(k==='goal'&&!value){console.log('  Enter a short goal to continue.');continue;}
       }
       if(value===null||value==='q'){save(root,'answers.json',a);return null;}
       if(value==='back'||value==='b'){step=Math.max(step-1,0);continue;}

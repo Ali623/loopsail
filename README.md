@@ -83,11 +83,10 @@ loopsail --help
 ```bash
 mkdir my-project
 cd my-project
-loopsail install
-loopsail start
+loopsail
 ```
 
-Choose your coding assistant or **Manual** and describe what you want to build. Run `loopsail guide` anytime to see the flowchart again. LoopSail walks you through the decisions that matter to your project, including team size, technical choices, data access, architecture and design. Take the short route for suggested defaults, or customize the settings yourself.
+Use the arrow keys or a number, then press Enter to select your coding assistant or **Manual**. Confirm the settings and describe what you want to build. Run `loopsail guide` anytime to see the flowchart again. LoopSail walks you through the decisions that matter to your project, including team size, technical choices, data access, architecture and design. Take the short route for suggested defaults, or customize the settings yourself.
 
 Review the proposed plan.
 

@@ -127,7 +127,7 @@ async function main() {
   if (!cmd) {
     if (workflowDir(root)) cmd = 'next';
     else if (!process.stdin.isTTY) return log(help);
-    else cmd = read(root,'install.json')?'start':'install';
+    else cmd = read(root,'install.json') || read(root,'answers.json') ? 'start' : 'install';
   }
   ensure(Object.hasOwn(allowed, cmd), 'Unknown command. Run loopsail --help.');
   for (const key of Object.keys(opts)) {
@@ -135,6 +135,11 @@ async function main() {
   }
   if (Object.hasOwn(routes,cmd)) {
     ensure(more.length<=1,'Unexpected arguments.');
+    if (!positionals.length && cmd==='install' && !Object.keys(opts).some(k=>k!=='project')) {
+      const installed=await extended(root,cmd,value,more[0],{...opts,continueSetup:true});
+      if(installed) return extended(root,'start',undefined,undefined,opts);
+      return;
+    }
     return extended(root,cmd,value,more[0],opts);
   }
   if ((cmd==='auto'||opts.auto) && (opts.agent||opts.reviewer)){

@@ -2,7 +2,7 @@ import {welcome} from './guide.mjs';
 import {workflowDir} from './store.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
-import {createInterface} from 'node:readline/promises';
+import {dialog, heading, good, gold} from './terminal.mjs';
 import {spawnSync} from 'node:child_process';
 import {atomic, digest, ensure, exists} from './util.mjs';
 import {agreement, bridges} from './context.mjs';
@@ -49,25 +49,6 @@ export function page(root,key,text) {
   atomic(file,text);
   return file;
 }
-export async function dialog(fn) {
-  ensure(process.stdin.isTTY && process.stdout.isTTY,'Interactive terminal needed. Supply --agent or use start "Goal" with flags.');
-  const rl=createInterface({input:process.stdin,output:process.stdout});
-  const ask=async q=>(await rl.question(q+' ')).trim();
-  const pick=async (q,items,reason='',back=false)=>{
-    console.log('\n'+q);
-    items.forEach(([k,label],i)=>console.log('  '+(i+1)+'. '+label+(i===0&&reason?' (recommended)':'')));
-    if(reason) console.log('  Why? '+reason);
-    while(true) {
-      const t=await ask('Number [1]'+(back?' · b back · q save and quit':' · q quit'));
-      if(t==='q') return null;
-      if(back && t==='b') return 'back';
-      const k=items[Number(t||1)-1]?.[0];
-      if(k) return k;
-      console.log('Choose a number from 1 to '+items.length+'.');
-    }
-  };
-  try {return await fn(ask,pick);} finally {rl.close();}
-}
 export function locate(name) {
   if(!['claude','codex','gemini','opencode','aider','copilot'].includes(name)) return null;
   for(const d of (process.env.PATH||'').split(path.delimiter).filter(path.isAbsolute)) {
@@ -103,8 +84,13 @@ export async function install(root,cmd,o) {
   if(cmd==='install'&&!prev.provider&&!o['dry-run']) console.log(welcome);
   let provider=o.agent;
   if(cmd==='uninstall') provider='manual';
-  else if(!provider) provider=await dialog((_,pick)=>pick('Which coding assistant should LoopSail configure here?',
-    Object.entries(names).map(([k,v])=>[k,v+(locate(k)?' · detected':'')])));
+  else if(!provider) {
+    console.log(heading('Project setup','01 / Assistant')+'\n  '+root);
+    const items=Object.entries(names).map(([key,label])=>[key,(label.padEnd(20)+
+      (key==='manual'?'No AI account needed':locate(key)?'Detected':'')).trimEnd()]);
+    provider=await dialog((_,pick)=>pick('How would you like to work?',items,'',false,
+      Math.max(0,items.findIndex(([key])=>key===prev.provider))));
+  }
   if(!provider) return console.log('Setup cancelled. Run loopsail '+cmd+' to try again.');
   ensure(Object.hasOwn(names,provider),'Choose '+Object.keys(names).join(', '));
   const content={};
@@ -122,10 +108,15 @@ export async function install(root,cmd,o) {
     if(next)files[name]=next;
     if(next!==old) ops.push([name,next,old]);
   }
-  console.log('Project '+root+'\nAssistant '+names[provider]);
-  for(const [name,next,old] of ops) console.log((next?(old?'Update ':'Create '):'Remove ')+name);
+  console.log(heading('Review settings','02 / Confirm'));
+  console.log('  Folder      '+root+'\n  Assistant   '+names[provider]);
+  if(!ops.length) console.log('  No instruction files will change.');
+  for(const [name,next,old] of ops) console.log('  '+gold((next?(old?'Update ':'Create '):'Remove '))+name);
   if(o['dry-run'])return;
-  if(!o.yes && process.stdin.isTTY && !(await dialog(async ask=>/^y(es)?$/i.test(await ask('Apply configuration? [y/N]')))))return;
+  if(!o.yes && process.stdin.isTTY && !(await dialog(async ask=>/^y(es)?$/i.test(await ask('Apply these changes? [y/N]'))))) {
+    console.log('  Cancelled. No settings changed.');
+    return;
+  }
   for(const [name,next,old] of ops){
     const p=target(root,name,!!next);
     ensure((exists(p)?digest(fs.readFileSync(p)):null)===old,'File changed during setup.');
@@ -140,5 +131,7 @@ export async function install(root,cmd,o) {
   save(root,'install.json',{provider,files});
   save(root,'roles.json',roles);
   if(provider!=='manual'&&!locate(provider))console.log('CLI missing or custom. See docs/PROVIDERS.md for setup. Manual use is available.');
-  console.log(workflowDir(root)?'Next: loopsail next':'Next: loopsail start');
+  console.log('  '+good('Setup complete')+'  /  '+names[provider]);
+  if(!o.continueSetup) console.log(workflowDir(root)?'Next: loopsail next':'Next: loopsail start');
+  return true;
 }
