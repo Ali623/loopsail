@@ -15,12 +15,16 @@ Run `loopsail install` in the target directory. The prompt marks executable name
 
 Open your assistant in the project directory and ask it to follow the LoopSail instructions and explain the next action. When instruction files already exist, manually integrate the output from `loopsail instructions`. Skill discovery depends on the client. The CLI works independently. `loopsail doctor` runs a short local version probe for the selected executable. Authentication, native skill discovery and live paid calls have not been verified. A version probe cannot confirm those capabilities.
 
-## Plan inside your assistant
+## Plan, build and review inside your assistant
 
 1. Run `loopsail` in the target directory. After setup, open the selected assistant in that same folder. LoopSail does not start a provider process or handle its credentials for this workflow.
 2. In [Claude Code](https://code.claude.com/docs/en/skills), enter `/loopsail-start`. In [Codex](https://developers.openai.com/codex/skills/), mention `$loopsail-start`. For Gemini CLI, OpenCode and GitHub Copilot CLI, enter `/loopsail-start`. For Aider, follow the ask-mode steps below. These are assistant inputs. For generic clients, ask "Read the LoopSail instructions in this project and start planning with me." Include the file from the table if the client needs it.
 3. Discuss the goal, constraints and acceptance criteria. The assistant uses the [planning protocol](DRIVERS.md#assistant-planning) to save a brief and then an ordered plan. Review the results with `loopsail next`. You can inspect the structured plan with `loopsail plan`.
-4. Request changes with `loopsail revise "Explain account isolation"` and invoke the skill again, or personally run `loopsail approve`. Keep authority over trusted check commands and control which commands your assistant may run. A local CLI cannot authenticate who operates your terminal.
+4. With shell and edit access, reply directly in chat. Ask for revisions or say "Approve this plan and continue" after reviewing the stories. The assistant uses the displayed revision to guard against stale approval. If the plan changes, review it again.
+5. Confirm the feature branch or agree to direct work in a non-Git folder. Authorize the exact check command separately. The assistant implements each task, writes its own work summary, runs checks, repairs failures and reviews the result. A review by the same assistant is a self-review. Ask for independent review before merging.
+6. In a new session, say "Continue LoopSail from the saved stage using loopsail next --json." The assistant should resume the current story without repeating approval. When ready it verifies the result and summarizes the report. If the client cannot run commands, use the manual commands in the terminal.
+
+These are instructions to the assistant. A local CLI cannot authenticate who operates your terminal. Keep command permissions under your control. Plan approval does not grant permission to run arbitrary commands or publish work.
 
 For older projects, run `loopsail configure` and select the assistant again. Reload the assistant session. If the project already has a questionnaire plan awaiting approval, use `loopsail revise "Revisit the requirements and split the work into testable stories"` to replace it through the assistant. Existing projects stay in their current stage until you act.
 

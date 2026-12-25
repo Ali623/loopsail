@@ -159,7 +159,8 @@ for (const [provider,entry,invoke] of integrations) {
     assert.equal(fs.existsSync(target),false);
     assert.ok(install(provider).includes('In the assistant, enter '+invoke));
     const body=fs.readFileSync(target,'utf8');
-    assert.match(body,/Only the operator runs loopsail approve/);
+    if(provider==='aider') assert.match(body,/Only the operator runs loopsail approve/);
+    else assert.match(body,/loopsail approve --revision N/);
     if(provider==='gemini') {
       const prompt=JSON.parse(body.split('\nprompt = ')[1]);
       assert.match(prompt,/loopsail planning -/);
@@ -197,4 +198,40 @@ test('changing assistants removes only owned shortcuts and resumes the brief', t
   run(['uninstall','--yes']);
   assert.equal(fs.existsSync(file('.aider.loopsail-start')),false);
   assert.equal(request().brief.summary,brief.summary);
+});
+
+test('assistant resumes a reviewed revision, repairs a failed test and verifies the result', t=>{
+  const {run,install,file,submit,request}=fixture(t);
+  install('codex');
+  const next=()=>JSON.parse(run(['next','--json']));
+  const skill=fs.readFileSync(file('.agents/skills/loopsail-start/SKILL.md'),'utf8');
+  assert.match(skill,/Wait for explicit approval/);
+  assert.match(skill,/loopsail done .*yourself/);
+  assert.match(skill,/loopsail verify/);
+  submit(brief);
+  submit({...plan,stories:[plan.stories[0]],revision:request().example.revision});
+  const old=String(next().revision);
+  assert.match(run(['next']),/Approve this plan/);
+  run(['note','Recheck offline storage']);
+  for(const action of [['approve'],['revise','other']]){
+    assert.match(run([...action,'--revision',old],undefined,2),/Stale plan/);
+    assert.equal(next().stage,'confirm');
+  }
+  assert.match(run(['approve','--revision',String(next().revision)]),/Continue LoopSail/);
+  run(['configure','--agent','codex','--yes']);
+  assert.match(run(['done'],undefined,2),/Describe completed work/);
+  assert.equal(next().stage,'build');
+  fs.writeFileSync(file('value.mjs'),'export default 0');
+  fs.writeFileSync(file('checks.mjs'),"import value from './value.mjs'; if(value!==1) process.exit(1);");
+  run(['done','Added value and test']);
+  run(['check','--check','node checks.mjs'],undefined,1);
+  assert.equal(next().stage,'fix');
+  fs.writeFileSync(file('value.mjs'),'export default 1');
+  run(['done','Corrected value']);
+  run(['check']);
+  assert.equal(next().stage,'review');
+  run(['done','Reviewed test and corrected value']);
+  run(['check']);
+  assert.equal(next().stage,'ready');
+  assert.match(run(['verify']),/PASS/);
 });

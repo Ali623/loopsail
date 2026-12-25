@@ -60,6 +60,7 @@ Options
   --criterion "text"          Acceptance criterion for a brief, repeatable
   --task "text"               Add a task when completing a plan, repeatable
   --pause-plan                Require manual plan confirmation at setup
+  --revision N                 Approve or revise only the reviewed loopsail next --json revision
   --manual "evidence"         Guided verification only, if no commands are configured
   --agent NAME                Install claude, codex, gemini, opencode, aider, copilot, generic, manual
   --scope PATH                Repeated exact file or folder for managed writes
@@ -75,7 +76,7 @@ Exit 0 = success, 1 = blocked or failed check, 2 = invalid input or setup.`;
 
 const str = { type: 'string' }, flag = { type: 'boolean' }, many = { type: 'string', multiple: true };
 const options = {
-  questionnaire:flag,team:str,kind:str,type:str,mode:str,repos:str,architecture:str,theme:str,data:str,login:str,
+  revision:str,questionnaire:flag,team:str,kind:str,type:str,mode:str,repos:str,architecture:str,theme:str,data:str,login:str,
   hosting:str,review:str,ops:str,features:str,budget:str,scope:many,id:str,owner:str,path:str,
   contract:str,worker:str,yes:flag,apply:flag,'dry-run':flag,
   project: { ...str, short: 'C' }, help: { ...flag, short: 'h' }, version: flag,
@@ -93,6 +94,8 @@ function automation(opts, timeout) {
 }
 
 function guided(s, summary, opts) {
+  ensure(summary?.trim(), 'Describe completed work, for example loopsail done "Added input validation and tests". ' +
+    'For assistant-led work, ask your assistant to resume with loopsail next --json and record the actual result.');
   string(summary, 'Summary');
   ensure(!opts.criterion || s.stage === 'brief', 'Use --criterion only for a brief.');
   ensure(!opts.task || s.stage === 'plan', 'Use --task only when finishing a plan.');
@@ -167,6 +170,12 @@ async function main() {
     if (assistant && pendingPlan(s) && !s.blocker && !s.managed) {
       return handoff({...p,next:planningHandoff(root,true)},store.root);
     }
+    if (assistant && provider!=='aider' && s.assistantPlanning && !s.managed && !p.stale && !p.blocker) {
+      const chat = s.stage==='confirm'
+        ? 'Review in your assistant and reply "Approve this plan" or describe changes.'
+        : 'In your assistant, say "Continue LoopSail from the saved stage using loopsail next --json."';
+      return handoff({...p,next:chat+'\n  Manual option: '+p.next},store.root);
+    }
     return handoff(p,store.root);
   }
   if(cmd==='next' && !store.present() && assistant && !opts.json) return log(planningHandoff(root));
@@ -236,6 +245,10 @@ async function main() {
     if(s.managed&&['done','submit','check'].includes(cmd))throw new Stop('Use loopsail run to preserve managed checks and roles.');
     if (s.blocker && cmd !== 'answer') throw new Stop('Answer the pending question with loopsail answer "your decision".');
     if (['review','final','ready'].includes(s.stage) && cmd !== 'reopen') guard(s, fingerprint(store.root));
+    if (opts.revision !== undefined) {
+      ensure(opts.revision === String(s.history.length),
+        'Stale plan revision. Review loopsail next --json again and request fresh confirmation.');
+    }
     switch (cmd) {
       case 'done': guided(s, value, opts); break;
       case 'approve': confirmation(s); break;
