@@ -1,3 +1,5 @@
+import {branchGuide} from './branch.mjs';
+import {progress, nextAction} from './guide.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { display, ensure, exists } from './util.mjs';
@@ -15,6 +17,7 @@ export const agreement = [
   'Use loopsail start for a new plan. In managed work return complete file proposals only. Never apply patches or write project files directly.',
   'Run "loopsail next" in this project to see the goal, current task and remaining checks.',
   'If a runner already supplied a work packet, follow its response format and do not call the runner recursively.',
+  'Use the selected project folder. Before implementation, ask the operator to create or confirm a feature branch here. Never leave implementation files in a temporary project.',
   'Work only on the current stage. For manual handoffs read loopsail context --json and loopsail next --json.',
   'For a build handoff return a JSON document with revision and files. Each file has path, base (current hash or null if new) and full content. The operator previews it with loopsail apply FILE --scope PATH.',
   'Keep changes small. Test what the user asked for. Report uncertainty and blockers honestly.',
@@ -43,12 +46,7 @@ export function connect(root, name) {
 
 export function packet(s, stale = false) {
   const phase = stages[s.stage];
-  let next = phase.manual;
-  if (s.blocker) next = 'loopsail answer "Your decision"';
-  if (!s.checks.length && ['check','final'].includes(s.stage)) {
-    next = 'loopsail check --check "your test command"   or   loopsail check --manual "What you verified"';
-  }
-  if (stale) next = 'loopsail reopen';
+  const next = nextAction(s, stale, phase.manual);
   return {
     version: 1, profile: s.profile, goal: s.goal, stack: s.stack, cycle: s.cycle,
     stage: s.stage, role: phase.role, instruction: phase.instruction, stale,
@@ -67,10 +65,15 @@ export function status(p) {
   return p.goal + '\n' + p.stage.toUpperCase() + ' | ' + p.role + count + caution;
 }
 
-export function handoff(p) {
-  const lines = ['# ' + status(p), '', 'Stack: ' + p.stack, p.instruction];
+export function handoff(p, root) {
+  const lines = ['# ' + status(p), progress(p.stage), '', 'Stack: ' + p.stack,
+    p.stale ? 'Check the changed files before continuing.' : p.blocker ? 'Resolve the open question before continuing.' : p.instruction];
+  if (root) lines.push('',branchGuide(root,p));
   if (p.brief) lines.push('', '## Acceptance', p.brief.summary, ...p.brief.criteria.map(c => '- ' + c));
-  if (p.design) lines.push('', '## Plan', p.design, ...p.tasks.map((t, i) =>
+  if (p.current && !['confirm','plan','ready'].includes(p.stage)) {
+    lines.push('', '## Current task', p.current.title, 'Success means: ' + p.current.acceptance);
+  }
+  if (p.design && ['confirm','plan','ready'].includes(p.stage)) lines.push('', '## Plan', p.design, ...p.tasks.map((t, i) =>
     (t.done ? '[x] ' : '[ ] ') + (i + 1) + '. ' + t.title + ' | ' + t.acceptance));
   if (p.current?.work) lines.push('', 'Latest change: ' + p.current.work);
   if (p.checks.length) lines.push('', 'Checks: ' + p.checks.map(display).join(' / '));

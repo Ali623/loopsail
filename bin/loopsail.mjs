@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { branchGuide } from '../src/branch.mjs';
+import { welcome } from '../src/guide.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
@@ -18,6 +20,7 @@ import { demo } from '../src/demo.mjs';
 const version = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url))).version;
 const help = `LoopSail | A workflow for building software in any language
 
+  loopsail guide                  Show the first-project flowchart
   loopsail install                Choose the assistant and install project instructions
   loopsail start                  Guided questionnaire, theme and approval
   loopsail create ledger DIR      Runnable offline project (also queue and hours)
@@ -127,6 +130,7 @@ async function main() {
   let [cmd, value, ...more] = positionals;
   const root = path.resolve(opts.project || '.');
   if (opts.help || cmd === 'help') return log(help);
+  if (cmd === 'guide') return log(welcome);
   if (opts.version) return log(version);
   if (!cmd) {
     if (workflowDir(root)) cmd = 'next';
@@ -170,8 +174,7 @@ async function main() {
     store.init(state);
     log('Started in ' + root);
     if (!opts.auto) {
-      log(handoff(packet(state)));
-      log('For managed automation use loopsail run --scope src' + (state.checks.length ? '' : ' --check "your test command"'));
+      log(handoff(packet(state),store.root));
       return;
     }
     cmd = 'auto';
@@ -185,7 +188,7 @@ async function main() {
       if (p.stale || p.blocker || !p.replyExample) throw new Stop('A local action is due. See loopsail next.');
       return log(prompt(p));
     }
-    return log(cmd === 'status' ? status(p) : handoff(p));
+    return log(cmd === 'status' ? status(p) : handoff(p,store.root));
   }
 
   return store.write(async s => {
@@ -205,7 +208,8 @@ async function main() {
         throw new Stop('Verification failed. ' + bad.output);
       }
       guard(s, fingerprint(store.root));
-      return log('PASS | ' + s.tasks.length + ' tasks | ' + runs.length + ' automated checks.');
+      log(branchGuide(store.root,s));
+      return log('PASS | ' + s.tasks.length + ' tasks | ' + runs.length + ' automated checks.\nNext: loopsail report');
     }
     if (cmd === 'auto') {
       ensure(!s.managed,'This cycle uses managed execution. Use loopsail run.');
@@ -215,7 +219,9 @@ async function main() {
       }
       setChecks(s, opts);
       store.save(s);
+      log(branchGuide(store.root,{cycle:s.cycle}));
       await auto(store, s, config);
+      log(branchGuide(store.root,s));
       return log(status(packet(s)) + '\nRun loopsail report to see the work. Nothing was deployed.');
     }
     if(s.managed&&['done','submit','check'].includes(cmd))throw new Stop('Use loopsail run to preserve managed checks and roles.');
@@ -225,7 +231,13 @@ async function main() {
       case 'done': guided(s, value, opts); break;
       case 'approve': confirmation(s); break;
       case 'revise': confirmation(s, string(value, 'Feedback')); break;
-      case 'submit': result(s, parseResponse(fs.readFileSync(value ? path.resolve(root, value) : 0, 'utf8')), 'external'); break;
+      case 'submit': {
+        const reply = parseResponse(fs.readFileSync(value ? path.resolve(root, value) : 0, 'utf8'));
+        ensure(!['files','patch','diff'].some(key => Object.hasOwn(reply,key)),
+          'No files written. Save the complete-file proposal outside the project. Preview with loopsail apply FILE --scope PATH, then repeat with --yes and run loopsail done "Summary".');
+        result(s, reply, 'external');
+        break;
+      }
       case 'fix':
         ensure(s.stage === 'review', 'Request changes during review.');
         result(s, { verdict: 'changes', summary: string(value, 'Reason') });
@@ -254,7 +266,7 @@ async function main() {
       }
     }
     store.save(s);
-    log(handoff(packet(s)));
+    log(handoff(packet(s),store.root));
     if (cmd === 'check' && s.stage === 'fix') process.exitCode = 1;
   });
 }
