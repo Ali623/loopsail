@@ -14,7 +14,7 @@ loopsail deploy backend --yes
 node start.mjs
 ```
 
-Visit [the demo](http://127.0.0.1:4173). The API runs on port 4174. Create two disposable accounts to see isolation. The first generated draft lets zero amounts through. The corrected API refuses them. The review step also requires instructions for separate servers.
+Open the address printed by the server in your browser. The API runs on port 4174. Create two disposable accounts to see isolation. The first generated draft lets zero amounts through. The corrected API refuses them. The review step also requires instructions for separate servers.
 
 After stopping the server, try a change in a fresh branch. Run `loopsail new "Allow filtering by category" --pause-plan`. Record the behavior with `loopsail done "Show only the selected category" --criterion "Clearing the filter restores all entries"`. Write the plan with `loopsail done "Filter the displayed list without changing stored purchases" --task "Add category filter, clear option and regression test"`. Approve it. Use `loopsail next` throughout. Extend the tests before treating the feature as done.
 

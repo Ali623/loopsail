@@ -21,9 +21,9 @@
 <button id="step">Next event</button>
 </div></div>
 <section id="try"><h2>Try a failure you can reproduce.</h2>
-<p>With Node.js 20+ installed, open the source checkout and run <code>npm install -g .</code> or download the release archive and run <code>npm install -g ./loopsail.tgz</code>. Choose a fresh directory for each example.</p>
+<p>With Node.js 20+ installed, open the source checkout and run <code>npm install -g .</code> or download the <a href="https://github.com/Ali623/loopsail/releases">release archive</a> and run <code>npm install -g ./loopsail.tgz</code>. Choose a fresh directory for each example.</p>
 <div class="cards">
-<section><h3>Pocket Ledger</h3><p>Create a disposable account and add an expense. Open the local app on port 4173.</p><pre>loopsail create ledger pocket
+<section><h3>Pocket Ledger</h3><p>Open the address printed by the server, create a disposable account and add an expense.</p><pre>loopsail create ledger pocket
 cd pocket
 node start.mjs</pre></section>
 <section><h3>Queue</h3><p>Send a task to a local HTTP service and check how it handles empty input.</p><pre>loopsail create queue tickets

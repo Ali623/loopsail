@@ -44,7 +44,7 @@ loopsail verify
 node start.mjs
 ```
 
-Go to [the local app](http://127.0.0.1:4173). Create a disposable account, record an expense, sign out and use a second account. You should see an empty list. Restarting the server clears the demo data.
+Open the address printed by the server in your browser. Create a disposable account, record an expense, sign out and use a second account. You should see an empty list. Restarting the server clears the demo data.
 
 The example uses bundled source files and a scripted reviewer. The tests make real HTTP requests. I chose a repeatable demonstration so anyone can examine exactly what failed and how the runner responded. It tells us nothing about which AI model writes the best software.
 

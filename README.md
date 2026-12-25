@@ -27,7 +27,7 @@ loopsail verify
 node start.mjs
 ```
 
-Open [localhost:4173](http://127.0.0.1:4173) to use the finished app.
+Open the address printed by the server in your browser to use the finished app.
 
 During the build, you will see output like this (shortened from an actual run):
 
