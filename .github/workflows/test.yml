@@ -18,7 +18,21 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: npm test
-      - run: npm pack --dry-run
+      - name: Install and verify the packed CLI offline
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $dest = Join-Path $env:RUNNER_TEMP ([guid]::NewGuid())
+          New-Item -ItemType Directory -Path $dest | Out-Null
+          $file = npm pack --silent --pack-destination $dest
+          npm install --prefix $dest --offline --ignore-scripts --no-audit --no-fund (Join-Path $dest $file)
+          $cli = Join-Path $dest 'node_modules/.bin/loopsail'
+          if ($IsWindows) { $cli += '.cmd' }
+          & $cli guide
+          & $cli -C "$dest/setup" install --agent manual --yes
+          & $cli demo "$dest/demo"
+          & $cli -C "$dest/demo" verify
       - run: node bin/loopsail.mjs demo js-sample
       - run: node bin/loopsail.mjs -C js-sample verify
       - if: runner.os == 'Linux'
