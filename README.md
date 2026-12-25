@@ -92,7 +92,9 @@ Choose a coding assistant or **Manual** with the arrow keys and press Enter. Con
 | --- | --- |
 | Claude Code | Open `claude` in the project folder and enter `/loopsail-start` |
 | Codex | Open `codex` in the project folder and enter `$loopsail-start` |
-| Other assistants | Open your assistant and ask it to read the installed instructions and start LoopSail planning |
+| Gemini CLI, OpenCode or GitHub Copilot CLI | Open the selected CLI and enter `/loopsail-start` |
+| Aider | Enter `/load .aider.loopsail-start` and share the output of `loopsail planning` |
+| Other assistants | Ask your assistant to read `LoopSail.md` and start LoopSail planning |
 | Manual | Continue in the terminal with the offline questionnaire |
 
 For example, tell the assistant "I need to track shared purchases and settle up at the end of the month." It asks about your users and constraints, drafts requirements, then proposes architecture, user journeys and testable stories grouped by epic. LoopSail saves the brief and plan locally. You can resume in a new session with the same skill.
@@ -161,7 +163,9 @@ The CLI is written in JavaScript, but your project can use its own language and 
 | --- | --- |
 | Claude Code | Project instructions, `/loopsail-start` planning skill, experimental managed execution |
 | Codex | Project instructions, `$loopsail-start` planning skill, experimental managed execution |
-| Gemini CLI, OpenCode, Aider, GitHub Copilot | Instruction-file handoff |
+| Gemini CLI and OpenCode | Project instructions and a custom planning command |
+| GitHub Copilot CLI | Project instructions and a planning skill |
+| Aider | Project instructions and a saved ask-mode command sequence |
 | Other assistants | Generic handoff or a custom worker |
 | Manual | No AI service needed |
 

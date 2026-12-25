@@ -39,6 +39,19 @@ jobs:
           if ($request.stage -ne 'brief' -or $request.example.revision -ne 0) {
             throw 'Unexpected first planning request'
           }
+          $commands = @{
+            codex = '.agents/skills/loopsail-start/SKILL.md'
+            gemini = '.gemini/commands/loopsail-start.toml'
+            opencode = '.opencode/commands/loopsail-start.md'
+            copilot = '.github/skills/loopsail-start/SKILL.md'
+            aider = '.aider.loopsail-start'
+          }
+          foreach ($provider in $commands.Keys) {
+            & $cli -C "$dest/native" configure --agent $provider --yes
+            if (!(Test-Path -LiteralPath (Join-Path "$dest/native" $commands[$provider]))) {
+              throw "Missing planning command for $provider"
+            }
+          }
           & $cli demo "$dest/demo"
           & $cli -C "$dest/demo" verify
       - run: node bin/loopsail.mjs demo js-sample
