@@ -90,6 +90,7 @@ export async function stageRole(store,s,role,cfg){
     result(next,reply,role);
     if(['build','fix'].includes(s.stage)){
       const paths=applyFiles(store.root,reply,cfg.scope,data.revision);
+      console.log('Written in '+store.root+': '+paths.join(', '));
       record(next,'files',paths.join(', '),{paths,actor:role});
     }
     Object.assign(s,next);

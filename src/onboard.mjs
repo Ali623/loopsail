@@ -131,5 +131,5 @@ export async function onboard(store,goal,o){
   result(state,{design,tasks},'questionnaire');
   if(a.theme) console.log('Open the static design sample before approval: '+page(root,'preview.html',preview(a.theme,a.goal)));
   store.init(state);
-  console.log(handoff(packet(state)));
+  console.log(handoff(packet(state),root));
 }

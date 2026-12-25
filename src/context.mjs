@@ -1,3 +1,4 @@
+import {branchGuide} from './branch.mjs';
 import {progress, nextAction} from './guide.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -16,6 +17,7 @@ export const agreement = [
   'Use loopsail start for a new plan. In managed work return complete file proposals only. Never apply patches or write project files directly.',
   'Run "loopsail next" in this project to see the goal, current task and remaining checks.',
   'If a runner already supplied a work packet, follow its response format and do not call the runner recursively.',
+  'Use the selected project folder. Before implementation, ask the operator to create or confirm a feature branch here. Never leave implementation files in a temporary project.',
   'Work only on the current stage. For manual handoffs read loopsail context --json and loopsail next --json.',
   'For a build handoff return a JSON document with revision and files. Each file has path, base (current hash or null if new) and full content. The operator previews it with loopsail apply FILE --scope PATH.',
   'Keep changes small. Test what the user asked for. Report uncertainty and blockers honestly.',
@@ -63,9 +65,10 @@ export function status(p) {
   return p.goal + '\n' + p.stage.toUpperCase() + ' | ' + p.role + count + caution;
 }
 
-export function handoff(p) {
+export function handoff(p, root) {
   const lines = ['# ' + status(p), progress(p.stage), '', 'Stack: ' + p.stack,
     p.stale ? 'Check the changed files before continuing.' : p.blocker ? 'Resolve the open question before continuing.' : p.instruction];
+  if (root) lines.push('',branchGuide(root,p));
   if (p.brief) lines.push('', '## Acceptance', p.brief.summary, ...p.brief.criteria.map(c => '- ' + c));
   if (p.current && !['confirm','plan','ready'].includes(p.stage)) {
     lines.push('', '## Current task', p.current.title, 'Success means: ' + p.current.acceptance);

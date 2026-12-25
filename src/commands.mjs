@@ -1,3 +1,4 @@
+import {branchGuide} from './branch.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -121,7 +122,8 @@ export async function extended(root,cmd,value,extra,o){
         ensure(value,'Supply a JSON proposal with revision and files.');
         const doc=JSON.parse(fs.readFileSync(path.resolve(root,value),'utf8'));
         const paths=applyFiles(root,doc,o.scope,doc.revision,!o.yes);
-        return out({preview:!o.yes,paths});
+        return out({preview:!o.yes,paths,project:store.root,branchAdvice:branchGuide(store.root),
+          next:o.yes?'Inspect the files in the project folder. For a build or repair, run loopsail done "Summary".':'Check the destination and branch, then repeat with --yes to write.'});
       }
       ensure(o.yes,'Confirm with --yes. Local changes are checked before restore.');
       return out({restored:recover(root,cmd==='rollback')});
@@ -146,8 +148,11 @@ export async function extended(root,cmd,value,extra,o){
         ensure(!['ready','review','final'].includes(s.stage),'Reopen before changing checks.');
         s.checks=o.check.map(argv);record(s,'checks-set',JSON.stringify(s.checks));
       }
+      console.log(branchGuide(store.root,{cycle:s.cycle}));
+      console.log('Approved files are written here. Managed checks run in an isolated copy.');
       await managed(store,s,{provider,scope:o.scope||[],worker,timeout,maxSteps:max(o,'max-steps',40,1,500),maxFixes:max(o,'max-fixes',3,0,30)});
       console.log('READY | See loopsail report');
+      console.log(branchGuide(store.root,s));
     });
   }
   if(cmd==='alert')return store.write(s=>{
