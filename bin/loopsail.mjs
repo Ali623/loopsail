@@ -135,6 +135,11 @@ async function main() {
   }
   if (Object.hasOwn(routes,cmd)) {
     ensure(more.length<=1,'Unexpected arguments.');
+    if (!positionals.length && cmd==='install' && !Object.keys(opts).some(k=>k!=='project')) {
+      const installed=await extended(root,cmd,value,more[0],{...opts,continueSetup:true});
+      if(installed) return extended(root,'start',undefined,undefined,opts);
+      return;
+    }
     return extended(root,cmd,value,more[0],opts);
   }
   if ((cmd==='auto'||opts.auto) && (opts.agent||opts.reviewer)){

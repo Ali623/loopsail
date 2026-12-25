@@ -1,22 +1,17 @@
+import {heading,accent} from './terminal.mjs';
+
 export const welcome = [
-  'LoopSail  /  Your first project',
+  heading('Your first project'),
   '',
-  '  Choose an assistant or Manual',
-  '              |',
-  '              v',
-  '  Describe your goal -> Review and approve the plan',
-  '                               |',
-  '                               v',
-  '  Create a feature branch in the project folder',
-  '  Repeat per task       Build -> Check -> Review',
-  '                          ^        |        |',
-  '                          +-- Fix <+--------+  if needed',
-  '',
-  '  All tasks accepted -> Final checks -> Ready for your review',
+  '  '+accent('01')+'  Choose an assistant or Manual',
+  '  '+accent('02')+'  Describe your goal and approve the plan',
+  '  '+accent('03')+'  Create a feature branch if using Git',
+  '  '+accent('04')+'  Build -> Check -> Review',
+  '       ^        |        |',
+  '       +-- Fix <+--------+  if needed',
+  '  '+accent('05')+'  Final checks -> Ready for your review',
   '',
   '  Git: Push branch -> Pull request -> CI and owner merge',
-  '',
-  'Manual works without an AI account. Run loopsail next after planning.',
 ].join('\n');
 
 const phases = [

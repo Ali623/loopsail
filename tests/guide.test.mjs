@@ -50,3 +50,24 @@ test('managed handoffs prioritize stale data, questions and approval', async () 
   assert.match(packet({...s,blocker:'Which?' }).next,/loopsail answer/);
   assert.match(dashboard({...s,stage:'review'},true),/loopsail reopen/);
 });
+
+test('keyboard choices wrap and ignore unavailable shortcuts', async () => {
+  const {selection} = await import('../src/terminal.mjs');
+  assert.equal(selection(0,'up',8),7);
+  assert.equal(selection(7,'down',8),0);
+  assert.equal(selection(1,'8',8),7);
+  assert.equal(selection(1,'9',8),1);
+  assert.equal(selection(1,'0',8),1);
+});
+
+test('redirected output stays plain and explicit install stops before planning', t => {
+  const run = project(t);
+  const output = run('install','--agent','manual','--yes');
+  assert.doesNotMatch(output,/\x1b|What would you like to build/);
+  assert.match(output,/Next: loopsail start/);
+  assert.doesNotMatch(run('guide'),/\x1b/);
+  run('start','Example CLI','--type','cli');
+  const packet = JSON.parse(run('next','--json'));
+  assert.equal(packet.stage,'confirm');
+  assert.match(packet.next,/loopsail approve/);
+});

@@ -100,7 +100,9 @@ Run `loopsail` in a project you already started. New projects store progress in 
 
 ## Setup and product commands
 
-Run `loopsail install` in the project directory and `loopsail start` for the questionnaire. Use `loopsail init` for the original, smaller goal and test-command workflow. If a workflow exists, running the CLI without arguments displays the next step.
+For one continuous setup, run `loopsail` in a fresh project folder and confirm the proposed settings. Use the arrow keys or a number to highlight an option, then press Enter. During the questionnaire, use `b` to go back or `q` to save and quit. Run `loopsail` again to resume. Narrow terminals use numbered prompts. Set `NO_COLOR=1` to disable color.
+
+To separate setup from planning, run `loopsail install` in the project directory and `loopsail start` for the questionnaire. Use `loopsail init` for the original, smaller goal and test-command workflow. If a workflow exists, running the CLI without arguments displays the next step.
 
 For automated setup use the following command and choose options from the table. The first argument is your goal. Quote text containing spaces. Projects created with start always wait for approval.
 
