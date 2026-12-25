@@ -18,7 +18,7 @@ test('homepage links and demo commands lead to the documented next step', () => 
   for(const [recipe,folder] of [['ledger','pocket'],['queue','tickets'],['hours','week']]) {
     assert.ok(page.replaceAll('\r','').includes('loopsail create '+recipe+' '+folder+'\ncd '+folder+'\n'));
   }
-  for(const command of ['loopsail next','loopsail approve','loopsail check','loopsail verify']) {
+  for(const command of ['loopsail next','loopsail approve','loopsail check','loopsail verify','/loopsail start','$loopsail start','/loopsail approve']) {
     assert.ok(page.includes('<code>'+command+'</code>'), command);
   }
   for(const file of ['index.html','article.html']) {

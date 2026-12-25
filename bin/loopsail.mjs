@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { dashboardText } from '../src/presentation.mjs';
+import { route } from '../src/assistant-router.mjs';
 import { pendingPlan } from '../src/planning.mjs';
 import { branchGuide } from '../src/branch.mjs';
 import { welcome } from '../src/guide.mjs';
@@ -15,12 +17,13 @@ import { checks, driver, parseResponse } from '../src/process.mjs';
 import { auto, testStage } from '../src/runner.mjs';
 import { allowed, routes, extended } from '../src/commands.mjs';
 import { confinedChecks } from '../src/managed.mjs';
-import { read, planningHandoff } from '../src/project.mjs';
+import { read, planningHandoff, assistantPrefix } from '../src/project.mjs';
 import { demo } from '../src/demo.mjs';
 
 const version = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url))).version;
 const help = `LoopSail | A workflow for building software in any language
 
+  loopsail assistant [action]     Inspect a guided action without executing it
   loopsail guide                  Show the first-project flowchart
   loopsail install                Choose the assistant and install project instructions
   loopsail start                  Plan in your assistant or use --questionnaire
@@ -60,7 +63,8 @@ Options
   --criterion "text"          Acceptance criterion for a brief, repeatable
   --task "text"               Add a task when completing a plan, repeatable
   --pause-plan                Require manual plan confirmation at setup
-  --revision N                 Approve or revise only the reviewed loopsail next --json revision
+  --revision N                 Require the current loopsail next --json revision
+  --mode story|auto --from N   Guard an assistant step from starting revision N
   --manual "evidence"         Guided verification only, if no commands are configured
   --agent NAME                Install claude, codex, gemini, opencode, aider, copilot, generic, manual
   --scope PATH                Repeated exact file or folder for managed writes
@@ -76,7 +80,7 @@ Exit 0 = success, 1 = blocked or failed check, 2 = invalid input or setup.`;
 
 const str = { type: 'string' }, flag = { type: 'boolean' }, many = { type: 'string', multiple: true };
 const options = {
-  revision:str,questionnaire:flag,team:str,kind:str,type:str,mode:str,repos:str,architecture:str,theme:str,data:str,login:str,
+  from:str,revision:str,questionnaire:flag,team:str,kind:str,type:str,mode:str,repos:str,architecture:str,theme:str,data:str,login:str,
   hosting:str,review:str,ops:str,features:str,budget:str,scope:many,id:str,owner:str,path:str,
   contract:str,worker:str,yes:flag,apply:flag,'dry-run':flag,
   project: { ...str, short: 'C' }, help: { ...flag, short: 'h' }, version: flag,
@@ -150,7 +154,7 @@ async function main() {
   if ((cmd==='auto'||opts.auto) && (opts.agent||opts.reviewer)){
     throw new Stop('Use loopsail run --agent NAME --scope DIR for managed single-provider execution. Initialize the goal first.');
   }
-  const inputCommands = ['init','new','done','submit','note','answer','revise','fix','demo','connect'];
+  const inputCommands = ['assistant','init','new','done','submit','note','answer','revise','fix','demo','connect'];
   ensure(!more.length && (!value || inputCommands.includes(cmd)), 'Unexpected arguments. Quote multi-word text.');
   const timeout = count(opts.timeout ?? 300, 'timeout', 1, 3600);
   if (cmd === 'instructions') return log(agreement);
@@ -166,7 +170,20 @@ async function main() {
   if(read(root,'transaction.json')?.active)throw new Stop('Recover the interrupted edit with loopsail recover --yes.');
   const provider=read(root,'install.json')?.provider;
   const assistant=provider && provider!=='manual';
+  if(cmd==='assistant') {
+    const s=store.present()?store.load():null;
+    const changed=s && stale(s,root);
+    const info=route(s,changed,value,assistantPrefix(root),opts.from);
+    if(opts.json) return json(info);
+    return log(dashboardText(info,s,branchGuide(root,{...s,stale:changed})));
+  }
   function showNext(s,p) {
+    const prefix=assistant && assistantPrefix(root);
+    if(prefix && !s.managed) {
+      const info=route(s,p.stale,'status',prefix);
+      const next=info.suggestions.slice(0,3).map(item=>item.command).join('   ');
+      return handoff({...p,next},store.root);
+    }
     if (assistant && pendingPlan(s) && !s.blocker && !s.managed) {
       return handoff({...p,next:planningHandoff(root,true)},store.root);
     }
@@ -200,7 +217,14 @@ async function main() {
     const s = store.load();
     const p = packet(s, stale(s, root));
     if (cmd === 'report') return opts.json ? json({ ...s, stale: p.stale }) : log(report(s, p.stale));
-    if (opts.json) return json(p);
+    if (opts.json) {
+      const prefix=assistant && assistantPrefix(root);
+      if(prefix && !s.managed) {
+        const {suggestions}=route(s,p.stale,'status',prefix);
+        return json({...p,next:suggestions[0].command,suggestions});
+      }
+      return json(p);
+    }
     if (cmd === 'prompt') {
       if (p.stale || p.blocker || !p.replyExample) throw new Stop('A local action is due. See loopsail next.');
       return log(prompt(p));
@@ -209,6 +233,20 @@ async function main() {
   }
 
   return store.write(async s => {
+    // Check under the writer lock, before any mutation or test process.
+    if(opts.revision!==undefined) {
+      ensure(opts.revision===String(s.history.length), ['approve','revise'].includes(cmd)
+        ? 'Stale plan revision. Review loopsail next --json again and request fresh confirmation.'
+        : 'Stale workflow revision. Refresh loopsail next --json before continuing.');
+      if(cmd==='check' && s.checks.length) ensure(!opts.check,'Use the existing trusted checks.');
+    }
+    if(opts.mode!==undefined || opts.from!==undefined) {
+      ensure(['story','auto'].includes(opts.mode) && opts.from!==undefined && opts.revision!==undefined,
+        'Provide --mode story or auto with --from N and --revision N.');
+      const info=route(s,stale(s,root),opts.mode,null,opts.from);
+      ensure(!info.window.stopped,info.window.stopped);
+      ensure(!opts.manual && !opts.check,'Use the configured automated checks.');
+    }
     if (cmd === 'connect') {
       ensure(!['review','final','ready'].includes(s.stage), 'Connect before testing or reopen first.');
       return log('Created ' + connect(root, value).join(', '));
@@ -226,7 +264,9 @@ async function main() {
       }
       guard(s, fingerprint(store.root));
       log(branchGuide(store.root,s));
-      return log('PASS | ' + s.tasks.length + ' tasks | ' + runs.length + ' automated checks.\nNext: loopsail report');
+      const evidence=runs.length?'PASS':'MANUAL EVIDENCE ONLY';
+      const prefix=assistant && assistantPrefix(root);
+      return log(evidence+' | '+s.tasks.length+' tasks | '+runs.length+' automated checks.\nNext: '+(prefix||'loopsail')+' report');
     }
     if(pendingPlan(s) && ['done','submit','auto'].includes(cmd)) throw new Stop('Continue in your assistant with loopsail planning.');
     if (cmd === 'auto') {
@@ -245,10 +285,6 @@ async function main() {
     if(s.managed&&['done','submit','check'].includes(cmd))throw new Stop('Use loopsail run to preserve managed checks and roles.');
     if (s.blocker && cmd !== 'answer') throw new Stop('Answer the pending question with loopsail answer "your decision".');
     if (['review','final','ready'].includes(s.stage) && cmd !== 'reopen') guard(s, fingerprint(store.root));
-    if (opts.revision !== undefined) {
-      ensure(opts.revision === String(s.history.length),
-        'Stale plan revision. Review loopsail next --json again and request fresh confirmation.');
-    }
     switch (cmd) {
       case 'done': guided(s, value, opts); break;
       case 'approve': confirmation(s); break;

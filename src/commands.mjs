@@ -23,12 +23,13 @@ export const routes={
  create:[],benchmark:['json'],recover:['yes'],rollback:['yes'],apply:['scope','yes'],run:['agent','worker','scope','check','max-fixes','max-steps','timeout'],
  monitor:[],team:['id','owner'],workspace:['path','id','contract'],deploy:['yes'],share:[],alert:[],plan:[],review:[],sync:[],unlock:['yes']
 };
+const guidedOptions=['revision','mode','from'];
 export const allowed = { ...routes,
   init: ['stack','check','auto','pause-plan','agent','driver','reviewer','review-driver','max-steps','max-fixes','timeout'],
   auto: ['agent','driver','reviewer','review-driver','max-steps','max-fixes','timeout','check'],
-  new: ['pause-plan'], done: ['criterion','task'], check: ['check','manual','timeout'], verify: ['timeout'],
-  demo: ['lang'], next: ['json'], handoff: ['json'], status: ['json'], report: ['json'], detect: ['json'],
-  prompt: [], instructions: [], connect: [], note: [], answer: [], approve: ['revision'], revise: ['revision'], reopen: [], fix: [], submit: [],
+  new: ['pause-plan'], done: ['criterion','task',...guidedOptions], check: ['check','manual','timeout',...guidedOptions], verify: ['timeout','revision'],
+  assistant: ['json','from'], demo: ['lang'], next: ['json'], handoff: ['json'], status: ['json'], report: ['json'], detect: ['json'],
+  prompt: [], instructions: [], connect: [], note: [], answer: ['revision'], approve: ['revision'], revise: ['revision'], reopen: ['revision'], fix: guidedOptions, submit: [],
 };
 
 const out=obj=>console.log(JSON.stringify(obj,null,2));

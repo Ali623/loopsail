@@ -34,20 +34,22 @@ folder. Choose a coding assistant, review the files LoopSail proposes to
 add and open the assistant in that same folder. Follow the planning
 instructions shown in the terminal. If you prefer to work on your own,
 choose <strong>Manual</strong> and answer the questions there.</p>
-<p>Once the plan is saved, run <code>loopsail next</code>. I'd look for
-a task that covers the two-account check. If the plan only says "add
-sign-in", I'd ask for a revision.</p>
-<pre class="sh"><code>loopsail revise &quot;Test that each account can see only its own purchases&quot;</code></pre>
-<p>Return to planning, then review the updated tasks. When the plan
-matches what you want, tell your assistant "Approve this plan and
-continue." With permission to run commands and edit files, it can record
-your approval, implement each task and run the checks you authorize. In
-Manual mode, run <code>loopsail approve</code> yourself.</p>
-<p>If you use Git, start a feature branch before implementing the task.
-Work in the project folder and follow <code>loopsail next</code> through
-the build, checks and review. If a check fails, LoopSail keeps the
-output with the task so you or your assistant can investigate and try
-again.</p>
+<p>In Claude Code I enter <code>/loopsail start</code> to save the
+requirements and <code>/loopsail plan</code> to create the stories. In
+Codex I use <code>$loopsail start</code> and
+<code>$loopsail plan</code>. If the plan only says "add sign-in", I ask
+for a revision.</p>
+<pre class="text"><code>/loopsail revise Test that each account can see only its own purchases</code></pre>
+<p>I run <code>/loopsail plan</code> again, review the updated tasks and
+enter <code>/loopsail approve</code> when they match my goal. In Manual
+mode I use <code>loopsail approve</code> in the terminal.</p>
+<p>After confirming the feature branch, I enter
+<code>/loopsail build</code> to implement the first story. The assistant
+records what changed and suggests <code>/loopsail check</code>. If the
+privacy test fails, I can inspect the output, request
+<code>/loopsail fix</code> and repeat the check. Once it passes, I use
+<code>/loopsail review</code> to compare the work with the original
+requirement.</p>
 <h2 id="try-a-repair-in-pocket-ledger">Try a repair in Pocket
 Ledger</h2>
 <p>Pocket Ledger is a small expense tracker bundled with LoopSail. You

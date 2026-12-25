@@ -6,7 +6,7 @@ const markdown='---\ndescription: '+description+'\n---\n'+planningInstructions+'
 const skill=markdown.replace('---\n','---\nname: loopsail-start\n');
 const slash='/loopsail-start';
 
-export const assistantCommands = {
+export const legacyCommands = {
   claude:{file:'.claude/skills/loopsail-start/SKILL.md', invoke:slash, body:skill},
   codex:{file:'.agents/skills/loopsail-start/SKILL.md', invoke:'$loopsail-start', body:skill},
   copilot:{file:'.github/skills/loopsail-start/SKILL.md', invoke:slash, body:skill},
@@ -20,3 +20,12 @@ export const assistantCommands = {
     body:'/chat-mode ask\n/ask '+aiderPlanning+'\n'
   }
 };
+
+// Keep the old start entry points available to existing projects.
+export const assistantCommands = Object.fromEntries(
+  Object.entries(legacyCommands).filter(([id])=>id!=='aider').map(([id,item])=>[id,{
+    file:item.file.replace('loopsail-start','loopsail'),
+    invoke:item.invoke.replace('loopsail-start','loopsail'),
+    body:item.body.replace('name: loopsail-start\n','name: loopsail\n')
+  }])
+);

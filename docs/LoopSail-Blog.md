@@ -22,15 +22,15 @@ That gives me a way to judge the first version. I can record a purchase in one a
 
 With LoopSail installed, run `loopsail` in your project folder. Choose a coding assistant, review the files LoopSail proposes to add and open the assistant in that same folder. Follow the planning instructions shown in the terminal. If you prefer to work on your own, choose **Manual** and answer the questions there.
 
-Once the plan is saved, run `loopsail next`. I'd look for a task that covers the two-account check. If the plan only says "add sign-in", I'd ask for a revision.
+In Claude Code I enter `/loopsail start` to save the requirements and `/loopsail plan` to create the stories. In Codex I use `$loopsail start` and `$loopsail plan`. If the plan only says "add sign-in", I ask for a revision.
 
-```sh
-loopsail revise "Test that each account can see only its own purchases"
+```text
+/loopsail revise Test that each account can see only its own purchases
 ```
 
-Return to planning, then review the updated tasks. When the plan matches what you want, tell your assistant "Approve this plan and continue." With permission to run commands and edit files, it can record your approval, implement each task and run the checks you authorize. In Manual mode, run `loopsail approve` yourself.
+I run `/loopsail plan` again, review the updated tasks and enter `/loopsail approve` when they match my goal. In Manual mode I use `loopsail approve` in the terminal.
 
-If you use Git, start a feature branch before implementing the task. Work in the project folder and follow `loopsail next` through the build, checks and review. If a check fails, LoopSail keeps the output with the task so you or your assistant can investigate and try again.
+After confirming the feature branch, I enter `/loopsail build` to implement the first story. The assistant records what changed and suggests `/loopsail check`. If the privacy test fails, I can inspect the output, request `/loopsail fix` and repeat the check. Once it passes, I use `/loopsail review` to compare the work with the original requirement.
 
 ## Try a repair in Pocket Ledger
 

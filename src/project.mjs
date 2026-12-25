@@ -1,4 +1,4 @@
-import {assistantCommands} from './assistant-commands.mjs';
+import {assistantCommands,legacyCommands} from './assistant-commands.mjs';
 import {planningInstructions} from './planning.mjs';
 import {welcome} from './guide.mjs';
 import {workflowDir} from './store.mjs';
@@ -68,10 +68,9 @@ export function diagnostics(root) {
   return {provider,executable:exe,probe:probe?.status===0?'passed':'unverified',authentication:'unknown',
     mode:exe&&['claude','codex'].includes(provider)&&process.platform==='linux'&&exists('/usr/bin/bwrap')?'managed candidate, run checks before use':'manual or file handoff'};
 }
-const skillPaths={claude:'.claude/skills/loopsail/SKILL.md',codex:'.agents/skills/loopsail/SKILL.md'};
-const commandFiles=Object.values(assistantCommands).map(command=>command.file);
+const commandFiles=[...Object.values(assistantCommands),...Object.values(legacyCommands)].map(command=>command.file);
 function target(root,name,make=false) {
-  ensure([...Object.values(bridges),...Object.values(skillPaths),...commandFiles].includes(name),'Unknown managed file.');
+  ensure([...Object.values(bridges),...commandFiles].includes(name),'Unknown managed file.');
   let d=root;
   for(const part of name.split('/').slice(0,-1)){
     d=path.join(d,part);
@@ -99,10 +98,10 @@ export async function install(root,cmd,o) {
   const content={};
   if(provider!=='manual'){
     content[bridges[provider]]=agreement;
-    if(skillPaths[provider]) content[skillPaths[provider]]='---\nname: loopsail\ndescription: Start or resume the LoopSail project workflow, inspect status and guide the next approved task.\n---\n'+agreement;
   }
-  const command=assistantCommands[provider];
-  if(command) content[command.file]=command.body;
+  for(const command of [assistantCommands[provider],legacyCommands[provider]]) {
+    if(command) content[command.file]=command.body;
+  }
   const ops=[],files={};
   for(const name of new Set([...Object.keys(prev.files),...Object.keys(content)])){
     const p=target(root,name);
@@ -138,36 +137,46 @@ export async function install(root,cmd,o) {
   if(provider!=='manual'&&!locate(provider))console.log('CLI missing or custom. See docs/PROVIDERS.md for setup. Manual use is available.');
   console.log('  '+good('Setup complete')+'  /  '+names[provider]);
   if(!o.continueSetup) {
-    if(workflowDir(root)) console.log('Next: loopsail next');
+    if(workflowDir(root)) {
+      const prefix=assistantPrefix(root);
+      console.log(prefix?'Next: reopen the assistant and enter '+prefix:'Next: loopsail next');
+    }
     else if(provider==='manual' || read(root,'answers.json')) console.log('Next: loopsail start');
     else console.log(planningHandoff(root));
   }
   return true;
 }
 
+export function assistantPrefix(root) {
+  const {provider,files}=read(root,'install.json',{});
+  const command=assistantCommands[provider];
+  return command && installed(root,files,command.file,command.body) ? command.invoke : null;
+}
+
+function installed(root, files, file, expected) {
+  if(!file || !files?.[file]) return false;
+  const p=target(root,file);
+  if (!exists(p)) return false;
+  const body=fs.readFileSync(p,'utf8');
+  return digest(body)===files[file] && (expected ? body===expected : body.includes(planningInstructions));
+}
+
 export function planningHandoff(root, resume=false) {
   const {provider,files}=read(root,'install.json',{});
   ensure(Object.hasOwn(names,provider) && provider!=='manual','Select an assistant with loopsail configure.');
-  function installed(file, expected) {
-    if(!file || !files?.[file]) return false;
-    const p=target(root,file);
-    if (!exists(p)) return false;
-    const body=fs.readFileSync(p,'utf8');
-    return digest(body)===files[file] && (expected ? body===expected : body.includes(planningInstructions));
-  }
   const lines=[heading('Plan with '+names[provider]),'  Open '+names[provider]+' in '+root];
-  const command=assistantCommands[provider];
+  const command=assistantCommands[provider] ?? legacyCommands[provider];
   if(command) lines.push('  Launch from this folder: '+provider);
-  if(command && installed(command.file,command.body)) {
-    lines.push('  In the assistant, enter '+gold(command.invoke));
+  if(command && installed(root,files,command.file,command.body)) {
+    lines.push('  In the assistant, enter '+gold(command.invoke+(provider==='aider'?'':' start')));
     if(provider==='aider') lines.push('  In a separate terminal, run loopsail planning and share the request in ask mode.');
-  } else if(installed(bridges[provider])) {
+  } else if(installed(root,files,bridges[provider])) {
     lines.push('  Ask: Read '+bridges[provider]+' and start LoopSail planning with me.');
   } else {
     lines.push('  Run loopsail configure to refresh owned files. If instructions conflict, share the planning section from loopsail instructions.');
   }
   if(resume) lines.push('  Continue from the saved goal and feedback. Review the plan with loopsail next.');
-  else lines.push('  Describe your idea there. Review the saved plan with loopsail next before approving.',
+  else lines.push('  Follow the suggested action after each step. Open the dashboard with the skill name alone.',
     '  For the offline questionnaire, run loopsail start --questionnaire.');
   return lines.join('\n');
 }
