@@ -23,6 +23,27 @@ Commands operate in the current folder. Use `loopsail -C "path to project" next`
 | Recheck changed files | `loopsail reopen` at review, final or ready, then `loopsail check` |
 | Start another goal in the same project | `loopsail new "Next improvement"` when ready |
 
+## Work in your project folder
+
+1. Run `loopsail guide` for the workflow overview and `loopsail next` after planning. Check the displayed project folder. With `-C`, relative proposal paths use that folder as their starting point.
+2. If you use Git, review `git status` first. From your up-to-date default branch, run `git switch -c feature/search` with a fresh name. This keeps the same working folder. The optional team worktree command creates a separate checkout.
+3. Edit files there, or apply an assistant's complete-file proposal as shown below. Managed runs write approved changes here and use an isolated copy for checks.
+4. Follow `loopsail next` through checks, repairs and review. For a manual-only project, record what you observed. To add automated checks at the final or ready stage, reopen the task first.
+5. After automated verification, review `git status` and `git diff`. Commit only intended files, push the branch and open a pull request into the default branch. Wait for required CI and owner review. LoopSail leaves Git operations to you.
+
+### Apply a proposal during a build or repair
+
+Save the proposal outside the project so it does not change the source fingerprint. For a proposal saved one folder above the project that changes only files in `src`, run these commands from the project folder.
+
+```sh
+loopsail apply ../proposal.json --scope src
+loopsail apply ../proposal.json --scope src --yes
+git status
+git diff
+```
+
+The first command previews paths. Inspect the proposal contents and destination before running the second command. Inspect new files separately because Git omits untracked files from the diff. Then run `loopsail done "Describe what changed"`. Use `loopsail submit` for stage responses without file edits.
+
 ## Automation
 
 ```sh

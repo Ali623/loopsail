@@ -87,7 +87,7 @@ loopsail install
 loopsail start
 ```
 
-Choose your coding assistant and describe what you want to build. LoopSail walks you through the decisions that matter to your project, including team size, technical choices, data access, architecture and design. Take the short route for suggested defaults, or customize the settings yourself.
+Choose your coding assistant or **Manual** and describe what you want to build. Run `loopsail guide` anytime to see the flowchart again. LoopSail walks you through the decisions that matter to your project, including team size, technical choices, data access, architecture and design. Take the short route for suggested defaults, or customize the settings yourself.
 
 Review the proposed plan.
 
@@ -96,16 +96,21 @@ loopsail next
 loopsail approve
 ```
 
-Open your coding assistant in the project folder and ask it to follow the installed LoopSail instructions. If you already have instruction files, review `loopsail instructions` and integrate them yourself.
+Check the project folder and branch shown by `loopsail next`. In an existing Git repository, start each feature on a new branch from an up-to-date main branch. For example, run `git switch -c feature/search`. Keep repairs on that branch. You can also work without Git.
+
+Work directly in the project folder. If you use an assistant, ask it to follow the installed LoopSail instructions. If you already have instruction files, review `loopsail instructions` and integrate them yourself.
 
 Follow `loopsail next` throughout development. When a task reaches the check stage, run `loopsail check` with your trusted project tests.
+
+Once automated checks and review are complete, run `loopsail verify`. Inspect the changes, commit the intended files and push your branch. Open a pull request and wait for CI and owner review before merging. [See the branch and file proposal walkthrough](docs/WORKFLOW.md#work-in-your-project-folder).
 
 ## How it works
 
 ```mermaid
 flowchart TD
     A["Idea and onboarding"] --> B["Plan and approve"]
-    B --> C["Implement a task"]
+    B --> J["Choose a feature branch if using Git"]
+    J --> C["Implement a task"]
     C --> D{"Checks pass?"}
     D -->|No| E["Repair"]
     E --> D
@@ -122,7 +127,7 @@ flowchart TD
     classDef check fill:#eff4f9,stroke:#64748b,color:#1e293b,stroke-width:1.5px;
     classDef repair fill:#ffedd5,stroke:#b45309,color:#78350f,stroke-width:1.5px;
     classDef ready fill:#0f766e,stroke:#0b5b54,color:#ffffff,stroke-width:2px;
-    class A,B setup;
+    class A,B,J setup;
     class C build;
     class D,F,G,H check;
     class E repair;
@@ -171,7 +176,8 @@ Run each command from a parent directory using a fresh destination. Walk through
 
 | Command | Use it to |
 | --- | --- |
-| `loopsail next` | Find your next task |
+| `loopsail guide` | Replay the first-project flowchart |
+| `loopsail next` | Check your folder, branch and next task |
 | `loopsail check` | Run project checks |
 | `loopsail verify` | Verify completed work |
 | `loopsail report` | Read the development history |
