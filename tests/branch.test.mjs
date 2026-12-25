@@ -10,7 +10,8 @@ import {branchGuide} from '../src/branch.mjs';
 test('branch advice follows -C and proposals persist in that checkout', t => {
   const parent = fs.mkdtempSync(path.join(os.tmpdir(),'loopsail-branch-'));
   t.after(()=>fs.rmSync(parent,{recursive:true,force:true}));
-  const root = fs.realpathSync(fs.mkdirSync(path.join(parent,'real project'),{recursive:true}));
+  const root = path.join(fs.realpathSync(parent),'real project');
+  fs.mkdirSync(root);
   const run = (exe,...args)=>execFileSync(exe,args,{cwd:parent,encoding:'utf8',stdio:'pipe'});
   const git = (...args)=>run('git','-C',root,...args);
   const cli = (...args)=>run(process.execPath,fileURLToPath(new URL('../bin/loopsail.mjs',import.meta.url)),'-C',root,...args);
