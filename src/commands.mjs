@@ -11,7 +11,7 @@ import {Store} from './store.mjs';
 import {install,diagnostics,read,page} from './project.mjs';
 import {onboard} from './onboard.mjs';
 import {preview,dashboard} from './visual.mjs';
-import {stage,team,workspace,share} from './team.mjs';
+import {restoreStage,stage,team,workspace,share} from './team.mjs';
 import {scan,displayScan} from './quality.mjs';
 import {inventory,recover,applyFiles} from './guard.mjs';
 import {managed,managedWorker} from './managed.mjs';
@@ -24,7 +24,7 @@ export const routes={
  planning:[],start:['questionnaire','team','kind','type','mode','repos','architecture','theme','data','login','hosting','review','ops','features','budget','stack','check'],
  preview:[],gate:[],changes:['scope','yes'],context:['json'],clean:['json','apply','yes','check','timeout'],audit:['json'],rescue:['json','check','timeout'],dashboard:[],
  create:[],benchmark:['json'],recover:['yes'],rollback:['yes'],apply:['scope','yes'],run:['agent','worker','scope','check','max-fixes','max-steps','timeout'],
- monitor:[],team:['id','owner'],workspace:['path','id','contract'],deploy:['yes'],share:[],alert:[],plan:[],review:[],sync:[],unlock:['yes']
+ monitor:[],team:['id','owner'],workspace:['path','id','contract'],deploy:['yes'],'restore-stage':['yes'],share:[],alert:[],plan:[],review:[],sync:[],unlock:['yes']
 };
 const guidedOptions=['revision','mode','from'];
 export const allowed = { ...routes,
@@ -185,7 +185,8 @@ export async function extended(root,cmd,value,extra,o){
     return out(result);
   }
   if(cmd==='dashboard')return console.log('Open '+page(root,'report.html',dashboard(s,!!s.verification&&s.verification.fingerprint!==fingerprint(root))));
-  if(cmd==='deploy')return out(stage(store,s,value,o));
+  if(cmd==='restore-stage'||cmd==='deploy')return store.write(current=>
+    out(cmd==='deploy'?stage(store,current,value,o):restoreStage(store.root,value,o.yes)));
   if(cmd==='plan' && s.planDetails) return out({...share(s),brief:s.brief,stack:s.stack,details:s.planDetails});
   if(['share','plan'].includes(cmd))return out(share(s));
   if(cmd==='review')return out({stage:s.stage,task:s.tasks[s.index],lastCheck:s.verification,alerts:s.alerts,inspection:scan(root,'rescue')});

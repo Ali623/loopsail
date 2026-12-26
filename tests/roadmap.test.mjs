@@ -102,3 +102,21 @@ test('gate requires current automated results, linked reviews and no blocking fi
   assert.deepEqual(gate(s,scan).missing,[1]);
   assert.ok(!gate(s,scan).passed);
 });
+
+import {stage,restoreStage} from '../src/team.mjs';
+import {read} from '../src/project.mjs';
+test('stage rollback only repoints local metadata to a matching snapshot',t=>{
+  const root=folder(t);
+  fs.mkdirSync(path.join(root,'api'));
+  const deploy=text=>{
+    fs.writeFileSync(path.join(root,'api','file'),text);
+    return stage({root},{stage:'ready',verification:{results:[{}],fingerprint:fingerprint(root)}},'api',{yes:true});
+  };
+  const a=deploy('one'),b=deploy('two');
+  assert.equal(restoreStage(root,'api',false).revision,a.revision);
+  assert.equal(read(root,'stage-api.json').revision,b.revision);
+  restoreStage(root,'api',true);
+  assert.equal(read(root,'stage-api.json').revision,a.revision);
+  fs.writeFileSync(path.join(b.localSnapshot,'file'),'changed');
+  assert.throws(()=>restoreStage(root,'api',true),/changed/);
+});

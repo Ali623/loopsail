@@ -76,10 +76,26 @@ export function stage(store,s,name,o){
     }
     ensure(fingerprint(target)===data.revision&&fingerprint(root)===s.verification.fingerprint,'Source changed during staging.');
   }catch(e){fs.rmSync(target,{force:true,recursive:true});throw e;}
-  save(root,'stage-'+id+'.json',{target,revision:data.revision,at:new Date().toISOString()});
+  const key='stage-'+id+'.json';
+  const previous=read(root,key);
+  save(root,key,{target,revision:data.revision,at:new Date().toISOString(),
+    previous:previous?.revision??null});
   return {localSnapshot:target,revision:data.revision,remoteDeployment:false};
 }
 export function share(s){
   return {goal:s.goal,criteria:s.brief?.criteria,architecture:s.design,cycle:s.cycle,
     tasks:s.tasks.map(({id,title,role,depends,acceptance,done})=>({id,title,role,depends,acceptance,done}))};
+}
+
+export function restoreStage(root,name,confirm) {
+  const id=token(name);
+  const key='stage-'+id+'.json';
+  const state=read(root,key);
+  const revision=state?.previous;
+  ensure(typeof revision==='string' && /^[a-f0-9]{64}$/.test(revision),'No earlier snapshot available.');
+  const target=path.join(local(root),'stage-'+id+'-'+revision.slice(0,12));
+  ensure(fs.lstatSync(target,{throwIfNoEntry:false})?.isDirectory() &&
+    fingerprint(target)===revision,'Earlier snapshot missing or changed.');
+  if(confirm) save(root,key,{target,revision,previous:state.revision,at:new Date().toISOString()});
+  return {preview:!confirm,target,revision,remoteDeployment:false};
 }
