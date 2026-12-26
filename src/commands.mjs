@@ -1,3 +1,4 @@
+import {gate} from './evidence.mjs';
 import {changes} from './changes.mjs';
 import {preserveRegressionChecks} from './workflow.mjs';
 import {planning,pendingPlan} from './planning.mjs';
@@ -21,7 +22,7 @@ import {record,reopen} from './workflow.mjs';
 export const routes={
  install:['agent','yes','dry-run'],configure:['agent','yes','dry-run'],uninstall:['yes','dry-run'],doctor:['json'],
  planning:[],start:['questionnaire','team','kind','type','mode','repos','architecture','theme','data','login','hosting','review','ops','features','budget','stack','check'],
- preview:[],changes:['scope','yes'],context:['json'],clean:['json','apply','yes','check','timeout'],audit:['json'],rescue:['json','check','timeout'],dashboard:[],
+ preview:[],gate:[],changes:['scope','yes'],context:['json'],clean:['json','apply','yes','check','timeout'],audit:['json'],rescue:['json','check','timeout'],dashboard:[],
  create:[],benchmark:['json'],recover:['yes'],rollback:['yes'],apply:['scope','yes'],run:['agent','worker','scope','check','max-fixes','max-steps','timeout'],
  monitor:[],team:['id','owner'],workspace:['path','id','contract'],deploy:['yes'],share:[],alert:[],plan:[],review:[],sync:[],unlock:['yes']
 };
@@ -178,6 +179,11 @@ export async function extended(root,cmd,value,extra,o){
     return out(s.alerts);
   });
   const s=store.load();
+  if(cmd==='gate') {
+    const result=gate(s,scan(root));
+    if(!result.passed)process.exitCode=1;
+    return out(result);
+  }
   if(cmd==='dashboard')return console.log('Open '+page(root,'report.html',dashboard(s,!!s.verification&&s.verification.fingerprint!==fingerprint(root))));
   if(cmd==='deploy')return out(stage(store,s,value,o));
   if(cmd==='plan' && s.planDetails) return out({...share(s),brief:s.brief,stack:s.stack,details:s.planDetails});

@@ -13,3 +13,19 @@ export function assessment(s, stale) {
     : missing.length || !criteria.length ? 'checks-only' : 'reviewed-with-evidence';
   return {readiness, missing, criteria};
 }
+
+export function gate(s, scan) {
+  const evidence=assessment(s,s.verification != null && s.verification.fingerprint !== scan.revision);
+  const blockers=[];
+  if(evidence.readiness !== 'reviewed-with-evidence') blockers.push(evidence.readiness);
+  if(!s.tasks.length || s.tasks.some(t=>!t.done || !t.reviewChecks?.length))
+    blockers.push('Every task needs automated checks before acceptance');
+  if(!s.checks.length || s.verification?.results?.length !== s.checks.length ||
+      s.verification?.results?.some(r=>!r.passed)) blockers.push('Missing or failed final checks');
+  for(const issue of scan.issues) {
+    if(issue.severity==='block' || issue.rule==='weak assertion')
+      blockers.push(issue.path+' | '+issue.rule);
+  }
+  return {passed:!blockers.length,blockers,missing:evidence.missing,revision:scan.revision,
+    excluded:scan.excluded,reviewFindings:scan.issues.length};
+}

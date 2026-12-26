@@ -87,3 +87,18 @@ test('native managed adapters isolate authentication lists and reject unknown pr
   a.args.push('new');
   assert.ok(!adapter('claude').args.includes('new'));
 });
+
+import {gate} from '../src/evidence.mjs';
+
+test('gate requires current automated results, linked reviews and no blocking findings',()=>{
+  const s={stage:'ready',brief:{criteria:['save']},checks:[['test']],
+    tasks:[{done:true,reviewChecks:['test'],evidence:[{criterion:1,detail:'saved'}]}],
+    verification:{fingerprint:'hash',results:[{passed:true}]}};
+  const scan={revision:'hash',issues:[]};
+  assert.ok(gate(s,scan).passed);
+  assert.ok(!gate(s,{...scan,revision:'changed'}).passed);
+  assert.ok(!gate(s,{...scan,issues:[{severity:'block'}]}).passed);
+  s.tasks[0].evidence=[];
+  assert.deepEqual(gate(s,scan).missing,[1]);
+  assert.ok(!gate(s,scan).passed);
+});
