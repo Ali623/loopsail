@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { assessment } from '../src/evidence.mjs';
 import { dashboardText } from '../src/presentation.mjs';
 import { route } from '../src/assistant-router.mjs';
 import { pendingPlan } from '../src/planning.mjs';
@@ -101,14 +102,19 @@ function guided(s, summary, opts) {
   ensure(summary?.trim(), 'Describe completed work, for example loopsail done "Added input validation and tests". ' +
     'For assistant-led work, ask your assistant to resume with loopsail next --json and record the actual result.');
   string(summary, 'Summary');
-  ensure(!opts.criterion || s.stage === 'brief', 'Use --criterion only for a brief.');
+  ensure(!opts.criterion || ['brief','review'].includes(s.stage), 'Use --criterion for a brief or review.');
   ensure(!opts.task || s.stage === 'plan', 'Use --task only when finishing a plan.');
   if (s.stage === 'brief') return result(s, { summary, criteria: opts.criterion ?? [summary] });
   if (s.stage === 'plan') {
     const tasks = (opts.task || [s.goal]).map(title => ({ title, acceptance: title }));
     return result(s, { design: summary, tasks });
   }
-  if (s.stage === 'review') return result(s, { verdict: 'pass', summary });
+  if (s.stage === 'review') return result(s, { verdict: 'pass', summary,
+    evidence:opts.criterion?.map(line => {
+      const match = /^(\d+)\s+(.+)$/.exec(line);
+      ensure(match, 'Use --criterion "1 test and observation" during review.');
+      return {criterion:Number(match[1]), detail:match[2]};
+    }) });
   if (['build','fix'].includes(s.stage)) return result(s, { summary });
   throw new Stop('Use the command shown by loopsail next.');
 }
@@ -216,7 +222,18 @@ async function main() {
   if (['next','handoff','status','prompt','report'].includes(cmd)) {
     const s = store.load();
     const p = packet(s, stale(s, root));
-    if (cmd === 'report') return opts.json ? json({ ...s, stale: p.stale }) : log(report(s, p.stale));
+    if (cmd === 'report') {
+      const evidence = assessment(s,p.stale);
+      if (opts.json) return json({...s, stale:p.stale, evidence});
+      log(report(s,p.stale));
+      log('Readiness | '+evidence.readiness);
+      for (const c of evidence.criteria) {
+        log(c.id+'. '+c.text);
+        if (!c.observations.length) log('  No linked evidence');
+        for (const o of c.observations) log('  '+o.task+' | '+o.detail);
+      }
+      return;
+    }
     if (opts.json) {
       const prefix=assistant && assistantPrefix(root);
       if(prefix && !s.managed) {

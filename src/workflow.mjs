@@ -38,7 +38,7 @@ export const stages = {
     role: 'Reviewer',
     instruction: 'Read the actual implementation and tests. Review the current task against its acceptance criteria ' +
       'and earlier work. Look for regressions and missing edge cases. Do not edit files. ' +
-      'Return verdict "changes" with a concrete fix if anything blocks acceptance. Otherwise return "pass" with evidence.',
+      'Return verdict "changes" with a concrete fix if anything blocks acceptance. Otherwise return "pass" with evidence. Include evidence as an array of {criterion: 1, detail: "test and observation"} for brief criteria demonstrated, numbered from 1.',
     example: { verdict: 'pass', summary: 'Evidence or precise requested changes' },
     manual: 'loopsail done "Why it passes"   or   loopsail fix "What is still wrong"',
   },
@@ -151,6 +151,17 @@ export function result(s, response, actor = 'operator') {
       ensure(['pass', 'changes'].includes(response.verdict), 'Review verdict must be pass or changes.');
       const summary = string(response.summary, 'Review');
       if (response.verdict === 'changes') return fail(s, 'review', summary, { actor });
+      const evidence = response.evidence ?? [];
+      ensure(Array.isArray(evidence) && evidence.length <= s.brief.criteria.length, 'Expected one evidence entry per covered criterion.');
+      const seen = new Set();
+      task.evidence = evidence.map(entry => {
+        const id = entry?.criterion;
+        ensure(Number.isInteger(id) && id > 0 && id <= s.brief.criteria.length && !seen.has(id),
+          'Use unique criterion numbers from the brief, starting at 1.');
+        seen.add(id);
+        return {criterion:id, detail:string(entry.detail,'Evidence',2000)};
+      });
+      task.reviewChecks = s.verification?.results.map(r => r.command) ?? [];
       record(s, 'accepted', summary, { actor });
       task.review = summary;
       task.done = true;
