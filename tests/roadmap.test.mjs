@@ -75,3 +75,15 @@ test('saved context compares files by hash and supports scoped handoffs',t=>{
   fs.unlinkSync(path.join(root,'first'));
   assert.equal(changes(root).files.at(-1).change,'removed-or-excluded');
 });
+
+import {adapter,managedLocation} from '../src/adapters.mjs';
+test('native managed adapters isolate authentication lists and reject unknown providers',()=>{
+  assert.equal(adapter('generic'),undefined);
+  assert.equal(adapter('constructor'),undefined);
+  assert.equal(managedLocation('/home/user/cli'),false);
+  assert.equal(managedLocation('/usr/bin/cli'),true);
+  const a=adapter('claude');
+  assert.ok(a.variables.every(k=>!adapter('codex').variables.includes(k)));
+  a.args.push('new');
+  assert.ok(!adapter('claude').args.includes('new'));
+});

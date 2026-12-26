@@ -1,3 +1,4 @@
+import {adapter,managedLocation} from './adapters.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -20,7 +21,7 @@ export function isolated(command,{provider,fixture,workspace}={}){
   if(fixture)args.push('--ro-bind',fixture,'/driver.mjs');
   if(workspace)args.push('--bind',workspace,'/work');
   const env={PATH:[path.dirname(process.execPath),'/usr/local/bin','/usr/bin','/bin'].join(':'),HOME:'/home/user',LANG:'C.UTF-8',TMPDIR:'/tmp'};
-  for(const k of provider==='claude'?['ANTHROPIC_API_KEY','CLAUDE_CODE_OAUTH_TOKEN']:provider==='codex'?['OPENAI_API_KEY','CODEX_API_KEY']:[]){
+  for(const k of adapter(provider)?.variables ?? []){
     if(process.env[k])env[k]=process.env[k];
   }
   // Pass only the allowlisted variables at spawn. Keep keys out of argv.
@@ -28,11 +29,11 @@ export function isolated(command,{provider,fixture,workspace}={}){
 }
 export function managedWorker(name,fixture){
   if(fixture) return isolated([process.execPath,'/driver.mjs'],{fixture:fs.realpathSync(fixture)});
-  ensure(['claude','codex'].includes(name),'Use a configured Claude Code or Codex integration, --worker script.mjs or manual steps.');
+  ensure(adapter(name),'Use a configured Claude Code or Codex integration, --worker script.mjs or manual steps.');
   const exe=locate(name);
   ensure(exe,'Selected CLI not found. See loopsail doctor.');
-  const params=name==='claude'?['-p','--tools','','--output-format','text']:['exec','--ephemeral','--skip-git-repo-check','--sandbox','read-only','-'];
-  ensure(/^\/(usr|opt|bin)\//.test(exe),'Install the CLI under /usr or /opt for managed mode. User home is private.');
+  const params=adapter(name).args;
+  ensure(managedLocation(exe),'Install the CLI under /usr or /opt for managed mode. User home is private.');
   return isolated([exe,...params],{provider:name});
 }
 export function present(root,s,role,scope){
