@@ -1,3 +1,4 @@
+import {changes} from './changes.mjs';
 import {preserveRegressionChecks} from './workflow.mjs';
 import {planning,pendingPlan} from './planning.mjs';
 import {branchGuide} from './branch.mjs';
@@ -20,7 +21,7 @@ import {record,reopen} from './workflow.mjs';
 export const routes={
  install:['agent','yes','dry-run'],configure:['agent','yes','dry-run'],uninstall:['yes','dry-run'],doctor:['json'],
  planning:[],start:['questionnaire','team','kind','type','mode','repos','architecture','theme','data','login','hosting','review','ops','features','budget','stack','check'],
- preview:[],context:['json'],clean:['json','apply','yes','check','timeout'],audit:['json'],rescue:['json','check','timeout'],dashboard:[],
+ preview:[],changes:['scope','yes'],context:['json'],clean:['json','apply','yes','check','timeout'],audit:['json'],rescue:['json','check','timeout'],dashboard:[],
  create:[],benchmark:['json'],recover:['yes'],rollback:['yes'],apply:['scope','yes'],run:['agent','worker','scope','check','max-fixes','max-steps','timeout'],
  monitor:[],team:['id','owner'],workspace:['path','id','contract'],deploy:['yes'],share:[],alert:[],plan:[],review:[],sync:[],unlock:['yes']
 };
@@ -62,6 +63,7 @@ export async function extended(root,cmd,value,extra,o){
   if(cmd==='doctor')return out(diagnostics(root));
   if(cmd==='team')return out(team(root,value,o));
   if(cmd==='workspace'||cmd==='sync')return out(workspace(root,cmd==='sync'?'status':value,o));
+  if(cmd==='changes')return out(changes(root,o.scope,o.yes));
   if(cmd==='context'){
     const tree=inventory(root);
     if(o.json)return out(tree);

@@ -61,3 +61,17 @@ test('edits during a passing check require another run',async t=>{
   await testStage(root,s,10,()=>{});
   assert.equal(s.stage,'review');
 });
+
+import {changes} from '../src/changes.mjs';
+
+test('saved context compares files by hash and supports scoped handoffs',t=>{
+  const root=folder(t);
+  fs.writeFileSync(path.join(root,'first'),'a');
+  changes(root,[],true);
+  assert.deepEqual(changes(root).files,[]);
+  fs.writeFileSync(path.join(root,'first'),'b');
+  fs.writeFileSync(path.join(root,'second'),'c');
+  assert.deepEqual(changes(root,['first']).files.map(f=>f.change),['modified']);
+  fs.unlinkSync(path.join(root,'first'));
+  assert.equal(changes(root).files.at(-1).change,'removed-or-excluded');
+});
