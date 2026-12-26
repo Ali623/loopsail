@@ -13,6 +13,14 @@ Use trusted working copies and keep a backup. This is a developer preview. Do no
 - Never grant an assistant write scope over protected data, tests you need as independent evidence, or release credentials. Passing a command checks its exit status. It cannot confirm test completeness. Use branch protection, dependency review, independently maintained tests and human review before deployment.
 - Staging creates local snapshots. Deployments to public hosts, registry publishing and external communications require separate operator action. The teaching applications are local demos only.
 
+## Evidence and external tools
+
+Whole-file proposals reject paths under the top-level `independent-tests/` directory. This protection applies to proposals even when the selected scope includes that directory. Editors, trusted drivers and host check commands can still change files. Retaining the same command across tasks does not freeze its underlying test code.
+
+Review observations are supplied by people or assistants. The gate checks for links and saved results. It cannot determine whether a test proves a requirement. Keep independent checks in trusted CI and configure them to fail when no tests run.
+
+The revision in an external findings report identifies the source snapshot. It does not authenticate the producer. Use trusted tools and check their exit codes. Findings apply to the current gate invocation only. Keep report files outside the source tree and redact sensitive messages before sharing CI output.
+
 ## Reporting template
 
 Include the operating system, Node version, command, expected behavior, observed behavior and a minimal synthetic reproduction. Remove all keys, internal customer details and private output.

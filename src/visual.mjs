@@ -1,3 +1,4 @@
+import {assessment} from './evidence.mjs';
 import {progress} from './guide.mjs';
 import {packet} from './context.mjs';
 import {ensure} from './util.mjs';
@@ -19,10 +20,15 @@ export function preview(theme,title){
   return shell(theme,title,'Design sample / '+theme,'<p>This static preview shows typography, contrast and spacing with sample content. Review it before approving your plan.</p><section><h2>Today’s work</h2><article><span>Review the first screen</span><b>Ready</b></article><article><span>Test the mobile layout</span><b>In progress</b></article><article><span>Check keyboard navigation</span><b>Planned</b></article></section><small>Try another style with loopsail preview minimal, professional, dark, creative or reference. Reference uses neutral styling until a design is supplied.</small>');
 }
 export function dashboard(s,stale){
+  const evidence=assessment(s,stale);
   return shell('professional',s.goal,'Saved report / '+(stale?'recheck needed':s.stage),
     '<section><h2>Next step</h2><p>'+escape(progress(s.stage))+'</p><code>'+escape(packet(s,stale).next)+'</code></section>'+
     '<p>'+escape(s.stack)+' · '+s.tasks.filter(t=>t.done).length+' of '+s.tasks.length+' tasks accepted · '+s.tasks.reduce((n,t)=>n+t.fixes,0)+' repairs</p>'+
     (s.blocker?'<b>Needs input · '+escape(s.blocker)+'</b>':'')+
     s.tasks.map((t,i)=>'<section><article><strong>'+escape(t.title)+'</strong><em>'+(t.done?'Accepted':s.index===i?'Current':'Waiting')+'</em></article><p>'+escape(t.acceptance)+'</p><small>'+escape(t.review||t.work)+'</small></section>').join('')+
+    '<section><h2>Requirements</h2><b>'+escape(evidence.readiness)+'</b><ol>'+
+    evidence.criteria.map(c=>'<li>'+escape(c.text)+'<br><small>'+
+      (c.observations.map(o=>escape(o.task+' | '+o.detail)).join('<br>')||'No linked evidence')+
+      '</small></li>').join('')+'</ol></section>'+
     '<section><h2>Evidence</h2>'+s.history.filter(e=>e.results||/failed|passed|accepted|fixed|paused/.test(e.type)).map(e=>'<article><div><b>'+escape(e.type)+'</b><br>'+escape(e.text)+'<br><small>'+escape(e.results?.map(x=>x.command+' ('+x.reason+')').join(', '))+'</small></div><small>'+escape(e.at.slice(11,19))+' UTC</small></article>').join('')+'</section><small>Local snapshot. Review for private information before sharing. Generated '+new Date().toISOString()+'</small>');
 }

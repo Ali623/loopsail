@@ -1,3 +1,7 @@
+import {extendGate} from './findings.mjs';
+import {gate} from './evidence.mjs';
+import {changes} from './changes.mjs';
+import {preserveRegressionChecks} from './workflow.mjs';
 import {planning,pendingPlan} from './planning.mjs';
 import {branchGuide} from './branch.mjs';
 import fs from 'node:fs';
@@ -8,7 +12,7 @@ import {Store} from './store.mjs';
 import {install,diagnostics,read,page} from './project.mjs';
 import {onboard} from './onboard.mjs';
 import {preview,dashboard} from './visual.mjs';
-import {stage,team,workspace,share} from './team.mjs';
+import {restoreStage,stage,team,workspace,share} from './team.mjs';
 import {scan,displayScan} from './quality.mjs';
 import {inventory,recover,applyFiles} from './guard.mjs';
 import {managed,managedWorker} from './managed.mjs';
@@ -19,9 +23,9 @@ import {record,reopen} from './workflow.mjs';
 export const routes={
  install:['agent','yes','dry-run'],configure:['agent','yes','dry-run'],uninstall:['yes','dry-run'],doctor:['json'],
  planning:[],start:['questionnaire','team','kind','type','mode','repos','architecture','theme','data','login','hosting','review','ops','features','budget','stack','check'],
- preview:[],context:['json'],clean:['json','apply','yes','check','timeout'],audit:['json'],rescue:['json','check','timeout'],dashboard:[],
+ preview:[],gate:[],changes:['scope','yes'],context:['json'],clean:['json','apply','yes','check','timeout'],audit:['json'],rescue:['json','check','timeout'],dashboard:[],
  create:[],benchmark:['json'],recover:['yes'],rollback:['yes'],apply:['scope','yes'],run:['agent','worker','scope','check','max-fixes','max-steps','timeout'],
- monitor:[],team:['id','owner'],workspace:['path','id','contract'],deploy:['yes'],share:[],alert:[],plan:[],review:[],sync:[],unlock:['yes']
+ monitor:[],team:['id','owner'],workspace:['path','id','contract'],deploy:['yes'],'restore-stage':['yes'],share:[],alert:[],plan:[],review:[],sync:[],unlock:['yes']
 };
 const guidedOptions=['revision','mode','from'];
 export const allowed = { ...routes,
@@ -61,6 +65,7 @@ export async function extended(root,cmd,value,extra,o){
   if(cmd==='doctor')return out(diagnostics(root));
   if(cmd==='team')return out(team(root,value,o));
   if(cmd==='workspace'||cmd==='sync')return out(workspace(root,cmd==='sync'?'status':value,o));
+  if(cmd==='changes')return out(changes(root,o.scope,o.yes));
   if(cmd==='context'){
     const tree=inventory(root);
     if(o.json)return out(tree);
@@ -158,6 +163,7 @@ export async function extended(root,cmd,value,extra,o){
       ensure(!pendingPlan(s),'Finish assistant planning and approve first. See loopsail next.');
       if(o.check){
         ensure(!['ready','review','final'].includes(s.stage),'Reopen before changing checks.');
+        preserveRegressionChecks(s,o.check.map(argv));
         s.checks=o.check.map(argv);record(s,'checks-set',JSON.stringify(s.checks));
       }
       console.log(branchGuide(store.root,{cycle:s.cycle}));
@@ -174,8 +180,24 @@ export async function extended(root,cmd,value,extra,o){
     return out(s.alerts);
   });
   const s=store.load();
+  if(cmd==='gate') {
+    let result=gate(s,scan(root));
+    if(value) {
+      ensure(value==='-','Pipe a JSON findings report into loopsail gate -');
+      let input='';
+      for await (const chunk of process.stdin.setEncoding('utf8')) {
+        input+=chunk;
+        ensure(input.length<=512*1024,'Findings report too large.');
+      }
+      result=extendGate(result,JSON.parse(input));
+      ensure(result.revision===fingerprint(root),'Files changed while reading findings.');
+    }
+    if(!result.passed)process.exitCode=1;
+    return out(result);
+  }
   if(cmd==='dashboard')return console.log('Open '+page(root,'report.html',dashboard(s,!!s.verification&&s.verification.fingerprint!==fingerprint(root))));
-  if(cmd==='deploy')return out(stage(store,s,value,o));
+  if(cmd==='restore-stage'||cmd==='deploy')return store.write(current=>
+    out(cmd==='deploy'?stage(store,current,value,o):restoreStage(store.root,value,o.yes)));
   if(cmd==='plan' && s.planDetails) return out({...share(s),brief:s.brief,stack:s.stack,details:s.planDetails});
   if(['share','plan'].includes(cmd))return out(share(s));
   if(cmd==='review')return out({stage:s.stage,task:s.tasks[s.index],lastCheck:s.verification,alerts:s.alerts,inspection:scan(root,'rescue')});

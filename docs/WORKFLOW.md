@@ -18,7 +18,7 @@ Commands operate in the current folder. Use `loopsail -C "path to project" next`
 | Confirm or revise a plan when `--pause-plan` was selected | `loopsail approve` or `loopsail revise "Feedback"` |
 | Finish building or repairing the current task | `loopsail done "What changed"` |
 | Run the checks when due | `loopsail check` |
-| Supply or replace the entire check list at a check stage | `loopsail check --check "command one" --check "command two"` |
+| Supply the full check list, retaining earlier commands after acceptance | `loopsail check --check "command one" --check "command two"` |
 | Provide manual evidence when no commands are configured | `loopsail check --manual "What was observed"` |
 | Complete review or return for repairs | `loopsail done "Review evidence"` or `loopsail fix "Specific issue"` |
 | Store a decision or answer a pending question | `loopsail note "Decision"` or `loopsail answer "Reply"` |
@@ -167,3 +167,53 @@ Sync prints fingerprints and Git revisions and flags differing declared contract
 ## Component staging
 
 After verification, run `loopsail deploy frontend` and inspect the file list. Add `--yes` to create a local, content-addressed staging copy. Repeat for backend. This is a conservative handoff for small, plain-text component directories. Hidden, binary, large, generated and secret-like files stop staging. The target directory must be directly under the project root. There is no remote upload or production deployment. Use an independently authorized release pipeline for real environments.
+
+## Evidence and CI
+
+Number brief criteria from one in their original order. At review, attach observations for each demonstrated outcome. Repeat the flag as needed.
+
+```sh
+loopsail done "Reviewed storage" --criterion "1 Save test persisted the record across restart"
+loopsail report --json
+loopsail verify
+loopsail gate
+```
+
+JSON review responses may include `"evidence":[{"criterion":1,"detail":"Save test persisted the record across restart"}]`. Review observations are claims. In `loopsail report --json`, each observation includes the commands that ran before that task review. The same list applies to every observation on the task. A new review replaces that task's links. Older records without links still load. For a completed project, `loopsail reopen` reopens only the last task. Check it, review the outcomes again and complete final checks. This cannot populate missing automated review records on earlier tasks.
+
+Use `loopsail report --json` to inspect `evidence.readiness` and `evidence.missing`. The latter lists criterion numbers without observations on accepted tasks.
+
+| Readiness | Meaning |
+|---|---|
+| `incomplete` | Work remains before the ready stage. Follow `loopsail next`. |
+| `stale` | Files changed since checks. Reopen, check and review again. |
+| `manual-only` | Final acceptance used a manual observation. Automated verification requires a command. |
+| `unverified` | The ready record lacks final results and manual evidence. |
+| `checks-only` | Final results exist but one or more criterion links are missing, or there are no criteria. |
+| `reviewed-with-evidence` | Final results exist and every criterion has a review observation. The gate can still find blockers. |
+
+Run `loopsail verify` first and stop if it fails. Then run `loopsail gate` in the same trusted checkout. It reads saved results and scans files without rerunning tests. Exit 1 indicates missing links, missing automated checks before task acceptance, stale or incomplete work, missing or failed final results, blocking findings or weak assertions. Inspect `blockers` and `missing` in the JSON output. Review scan exclusions separately with `loopsail context --json`. Neither command deploys software.
+
+### Check limits
+
+After a task is accepted, keep every existing check command when adding checks in that cycle. Repeat `--check` for each one. If a passing local check changes tracked inputs, inspect the changes and repeat the check. For final checks, reopen first.
+
+LoopSail recognizes some empty suites and Node summaries where the skipped count equals the total. It inspects only the last 3,000 cleaned characters of each output stream. Long logs and mixed skipped and TODO tests can hide a run with no successful tests. Configure the runner itself to fail in those cases.
+
+Keep owner tests in the top-level `independent-tests/` directory. Whole-file proposals cannot edit that directory. Direct editors and trusted local drivers can.
+
+### External findings
+
+Pipe one JSON document to `loopsail gate -`. Use the current revision from `loopsail context --json` and keep reports outside the project. Example format
+
+```json
+{"version":1,"revision":"SOURCE_HASH","findings":[{"severity":"block","message":"Browser checkout failed"}]}
+```
+
+Use `review` for advice and `block` to fail the gate. Supply at most 500 findings with a nonblank message of up to 500 characters each. The input limit is 524,288 JavaScript string units. Results apply only to this invocation. Extensions can only add findings. A malformed or stale report fails with exit 2. LoopSail never executes report content.
+
+### Change tracking and local recovery
+
+Run `loopsail changes --yes` to save a private baseline of paths and hashes. Use `loopsail changes --scope src` to list differences. The scan reads all eligible files each time. A disappeared path may have become excluded. The baseline does not change the managed input limit.
+
+After staging two distinct versions of a component, preview `loopsail restore-stage frontend`. Repeat with --yes to switch the local pointer to the previous snapshot after checking its hash. This leaves source files and running services untouched.

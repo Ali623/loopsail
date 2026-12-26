@@ -134,6 +134,18 @@ Follow `loopsail next` throughout development. When a task reaches the check sta
 
 Once automated checks and review are complete, run `loopsail verify`. Inspect the changes, commit the intended files and push your branch. Open a pull request and wait for CI and owner review before merging. [See the branch and file proposal walkthrough](docs/WORKFLOW.md#work-in-your-project-folder).
 
+## What passed?
+
+Run `loopsail report` to see which requirements have review observations. During review, number the criteria in the original brief from 1. For example, if the first criterion requires rejecting zero-value expenses, record the result you observed.
+
+```sh
+loopsail done "Reviewed API validation" --criterion "1 POST with amount 0 returned HTTP 400"
+```
+
+After final checks, use `loopsail verify` to rerun the configured commands. For a stricter release review, follow it with `loopsail gate`. The gate inspects saved evidence and scans the project. It can fail even when the commands pass, for example when a criterion has no linked observation.
+
+The offline recipes demonstrate repairs and verification. Their scripted reviews omit numbered observations, so expect a `checks-only` report. See [evidence and CI](docs/WORKFLOW.md#evidence-and-ci) for details.
+
 ## How it works
 
 ```mermaid
@@ -213,6 +225,7 @@ Run each command from a parent directory using a fresh destination. Walk through
 | `loopsail check` | Run project checks |
 | `loopsail verify` | Verify completed work |
 | `loopsail report` | Read the development history |
+| `loopsail changes --yes` | Save a baseline for later comparisons with `loopsail changes` |
 | `loopsail dashboard` | Generate a local HTML dashboard |
 | `loopsail rescue` | Inspect an existing codebase |
 | `loopsail clean` | Preview potential cleanup work |

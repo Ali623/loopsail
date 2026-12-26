@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import {preserveRegressionChecks} from '../src/workflow.mjs';
+import { assessment } from '../src/evidence.mjs';
 import { dashboardText } from '../src/presentation.mjs';
 import { route } from '../src/assistant-router.mjs';
 import { pendingPlan } from '../src/planning.mjs';
@@ -31,6 +33,9 @@ const help = `LoopSail | A workflow for building software in any language
   loopsail create ledger DIR      Runnable offline project (also queue and hours)
   loopsail run --scope src        Managed roles, Linux + Bubblewrap + configured CLI
   loopsail clean | rescue | audit Inspect the project without editing it
+  loopsail changes [--yes]       Compare or save a hash baseline. Filter with --scope
+  loopsail gate [-]              Inspect evidence and findings, optionally from stdin
+  loopsail restore-stage NAME    Preview previous local snapshot. --yes selects it
   loopsail context --json         Source inventory, exclusions and fingerprints
   loopsail dashboard              Write a private HTML snapshot
   loopsail deploy frontend        Preview a local staging copy. --yes writes it
@@ -59,8 +64,8 @@ Other actions
 Options
   -C DIR                      Project directory, created if needed by init
   --stack "any tools"         Language and framework preference
-  --check "cmd arg"           Repeat for multiple checks. Replaces saved checks.
-  --criterion "text"          Acceptance criterion for a brief, repeatable
+  --check "cmd arg"           Repeat for all checks. Keep accepted task checks.
+  --criterion "text"          Brief criterion or review evidence "1 observation"
   --task "text"               Add a task when completing a plan, repeatable
   --pause-plan                Require manual plan confirmation at setup
   --revision N                 Require the current loopsail next --json revision
@@ -101,14 +106,19 @@ function guided(s, summary, opts) {
   ensure(summary?.trim(), 'Describe completed work, for example loopsail done "Added input validation and tests". ' +
     'For assistant-led work, ask your assistant to resume with loopsail next --json and record the actual result.');
   string(summary, 'Summary');
-  ensure(!opts.criterion || s.stage === 'brief', 'Use --criterion only for a brief.');
+  ensure(!opts.criterion || ['brief','review'].includes(s.stage), 'Use --criterion for a brief or review.');
   ensure(!opts.task || s.stage === 'plan', 'Use --task only when finishing a plan.');
   if (s.stage === 'brief') return result(s, { summary, criteria: opts.criterion ?? [summary] });
   if (s.stage === 'plan') {
     const tasks = (opts.task || [s.goal]).map(title => ({ title, acceptance: title }));
     return result(s, { design: summary, tasks });
   }
-  if (s.stage === 'review') return result(s, { verdict: 'pass', summary });
+  if (s.stage === 'review') return result(s, { verdict: 'pass', summary,
+    evidence:opts.criterion?.map(line => {
+      const match = /^(\d+)\s+(.+)$/.exec(line);
+      ensure(match, 'Use --criterion "1 test and observation" during review.');
+      return {criterion:Number(match[1]), detail:match[2]};
+    }) });
   if (['build','fix'].includes(s.stage)) return result(s, { summary });
   throw new Stop('Use the command shown by loopsail next.');
 }
@@ -122,6 +132,7 @@ function setChecks(s, options) {
   const fresh = options.check.map(argv);
   if (JSON.stringify(fresh) === JSON.stringify(s.checks)) return;
   ensure(!['ready','review','final'].includes(s.stage), 'Reopen this task before changing accepted checks.');
+  preserveRegressionChecks(s,fresh);
   s.checks = fresh;
   record(s, 'checks-set', fresh.map(display).join(' / '));
 }
@@ -216,7 +227,18 @@ async function main() {
   if (['next','handoff','status','prompt','report'].includes(cmd)) {
     const s = store.load();
     const p = packet(s, stale(s, root));
-    if (cmd === 'report') return opts.json ? json({ ...s, stale: p.stale }) : log(report(s, p.stale));
+    if (cmd === 'report') {
+      const evidence = assessment(s,p.stale);
+      if (opts.json) return json({...s, stale:p.stale, evidence});
+      log(report(s,p.stale));
+      log('Readiness | '+evidence.readiness);
+      for (const c of evidence.criteria) {
+        log(c.id+'. '+c.text);
+        if (!c.observations.length) log('  No linked evidence');
+        for (const o of c.observations) log('  '+o.task+' | '+o.detail);
+      }
+      return;
+    }
     if (opts.json) {
       const prefix=assistant && assistantPrefix(root);
       if(prefix && !s.managed) {
