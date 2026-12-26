@@ -1,3 +1,4 @@
+import {extendGate} from './findings.mjs';
 import {gate} from './evidence.mjs';
 import {changes} from './changes.mjs';
 import {preserveRegressionChecks} from './workflow.mjs';
@@ -180,7 +181,17 @@ export async function extended(root,cmd,value,extra,o){
   });
   const s=store.load();
   if(cmd==='gate') {
-    const result=gate(s,scan(root));
+    let result=gate(s,scan(root));
+    if(value) {
+      ensure(value==='-','Pipe a JSON findings report into loopsail gate -');
+      let input='';
+      for await (const chunk of process.stdin.setEncoding('utf8')) {
+        input+=chunk;
+        ensure(input.length<=512*1024,'Findings report too large.');
+      }
+      result=extendGate(result,JSON.parse(input));
+      ensure(result.revision===fingerprint(root),'Files changed while reading findings.');
+    }
     if(!result.passed)process.exitCode=1;
     return out(result);
   }

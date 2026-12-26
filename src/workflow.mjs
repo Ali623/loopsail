@@ -40,7 +40,7 @@ export const stages = {
       'and earlier work. Look for regressions and missing edge cases. Do not edit files. ' +
       'Return verdict "changes" with a concrete fix if anything blocks acceptance. Otherwise return "pass" with evidence. Include evidence as an array of {criterion: 1, detail: "test and observation"} for brief criteria demonstrated, numbered from 1.',
     example: { verdict: 'pass', summary: 'Evidence or precise requested changes' },
-    manual: 'loopsail done "Why it passes"   or   loopsail fix "What is still wrong"',
+    manual: 'loopsail done "Why it passes" --criterion "1 test and observation"   or   loopsail fix "What is still wrong"',
   },
   fix: {
     role: 'Developer',
@@ -234,7 +234,7 @@ export function guard(s, currentFingerprint) {
 }
 
 export function preserveRegressionChecks(s, next) {
-  if (!s.tasks.some(t => t.done)) return;
+  if (!s.tasks.some(t => t.done) && !s.history?.some(e => e.cycle===s.cycle && e.type==='accepted')) return;
   for (const command of s.checks) {
     ensure(next.some(c => JSON.stringify(c) === JSON.stringify(command)),
       'Keep all earlier checks for regression coverage. Repeat --check for each command.');

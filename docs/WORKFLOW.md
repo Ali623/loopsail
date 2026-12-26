@@ -18,7 +18,7 @@ Commands operate in the current folder. Use `loopsail -C "path to project" next`
 | Confirm or revise a plan when `--pause-plan` was selected | `loopsail approve` or `loopsail revise "Feedback"` |
 | Finish building or repairing the current task | `loopsail done "What changed"` |
 | Run the checks when due | `loopsail check` |
-| Supply or replace the entire check list at a check stage | `loopsail check --check "command one" --check "command two"` |
+| Supply the full check list, retaining earlier commands after acceptance | `loopsail check --check "command one" --check "command two"` |
 | Provide manual evidence when no commands are configured | `loopsail check --manual "What was observed"` |
 | Complete review or return for repairs | `loopsail done "Review evidence"` or `loopsail fix "Specific issue"` |
 | Store a decision or answer a pending question | `loopsail note "Decision"` or `loopsail answer "Reply"` |
@@ -167,3 +167,36 @@ Sync prints fingerprints and Git revisions and flags differing declared contract
 ## Component staging
 
 After verification, run `loopsail deploy frontend` and inspect the file list. Add `--yes` to create a local, content-addressed staging copy. Repeat for backend. This is a conservative handoff for small, plain-text component directories. Hidden, binary, large, generated and secret-like files stop staging. The target directory must be directly under the project root. There is no remote upload or production deployment. Use an independently authorized release pipeline for real environments.
+
+## Evidence and CI
+
+Number brief criteria from one in their original order. At review, attach observations for each demonstrated outcome. Repeat the flag as needed.
+
+```sh
+loopsail done "Reviewed storage" --criterion "1 Save test persisted the record across restart"
+loopsail report --json
+loopsail verify
+loopsail gate
+```
+
+JSON review responses may include `"evidence":[{"criterion":1,"detail":"Save test persisted the record across restart"}]`. Review observations are claims. The report lists commands run during review separately. A new review replaces that task's links. Older records without links still load. To add missing links, reopen the last task, check it, review the outcomes again and complete final checks.
+
+The report distinguishes incomplete, stale, manual-only, unverified, checks-only and reviewed-with-evidence states. Manual completion remains valid for guided work. Automated verification requires a command. Recognized empty and all-skipped Node summaries fail. Output recognition is heuristic. Keep independent owner tests in the top-level independent-tests directory. Whole-file proposals cannot edit that directory. Direct editors and trusted local drivers can.
+
+Run verify before gate. The gate reads saved results and static findings. It exits 1 on missing links, missing automated task evidence, stale or incomplete work, blocking findings or weak assertions. Inspect exclusions separately. This optional CI step does not certify coverage or deploy software.
+
+### External findings
+
+Pipe one JSON document to `loopsail gate -`. Use the current revision from `loopsail context --json` and keep reports outside the project. Example format
+
+```json
+{"version":1,"revision":"SOURCE_HASH","findings":[{"severity":"block","message":"Browser checkout failed"}]}
+```
+
+Use severity review for advice. Extensions can only add findings. A malformed or stale report fails with exit 2. LoopSail never executes report content.
+
+### Change tracking and local recovery
+
+Run `loopsail changes --yes` to save a private baseline of paths and hashes. Use `loopsail changes --scope src` to list differences. The scan reads all eligible files each time. A disappeared path may have become excluded. The baseline does not change the managed input limit.
+
+After staging two distinct versions of a component, preview `loopsail restore-stage frontend`. Repeat with --yes to switch the local pointer to the previous snapshot after checking its hash. This leaves source files and running services untouched.

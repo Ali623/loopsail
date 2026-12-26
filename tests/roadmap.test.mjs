@@ -120,3 +120,44 @@ test('stage rollback only repoints local metadata to a matching snapshot',t=>{
   fs.writeFileSync(path.join(b.localSnapshot,'file'),'changed');
   assert.throws(()=>restoreStage(root,'api',true),/changed/);
 });
+
+import {extendGate} from '../src/findings.mjs';
+test('external findings can only tighten the local gate',()=>{
+  const base={revision:'hash',passed:true,blockers:[]};
+  const report={version:1,revision:'hash',findings:[{severity:'block',message:'failed'}]};
+  assert.equal(extendGate(base,report).passed,false);
+  assert.throws(()=>extendGate(base,{...report,revision:'old'}));
+  assert.equal(extendGate({...base,passed:false},{...report,findings:[]}).passed,false);
+  assert.throws(()=>extendGate(base,{...report,findings:[{command:'run'}]}));
+});
+
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+
+test('CLI rejects a real empty suite, resumes and applies external reports',t=>{
+  const root=folder(t);
+  const cli=fileURLToPath(new URL('../bin/loopsail.mjs',import.meta.url));
+  const env={...process.env};
+  delete env.NODE_TEST_CONTEXT;
+  function run(args,status=0,input='') {
+    const proc=spawnSync(process.execPath,[cli,...args],{cwd:root,encoding:'utf8',input,env});
+    assert.equal(proc.status,status,proc.stderr+proc.stdout);
+    return proc.stdout;
+  }
+  run(['init','project','--check','node --test']);
+  run(['done','brief','--criterion','adds values']);
+  run(['done','design']);
+  run(['done','built']);
+  assert.match(run(['check'],1),/zero tests/);
+  fs.writeFileSync(path.join(root,'sum.test.mjs'),"import test from 'node:test'; import assert from 'node:assert/strict'; test('sum',()=>assert.equal(1+1,2));");
+  run(['done','added test']);
+  run(['check']);
+  run(['done','reviewed','--criterion','1 sum test']);
+  run(['check']);
+  run(['verify']);
+  const gate=JSON.parse(run(['gate']));
+  assert.ok(gate.passed);
+  run(['gate','-'],1,JSON.stringify({version:1,revision:gate.revision,findings:[{severity:'block',message:'failed'}]}));
+  run(['gate','-'],2,'{}');
+  assert.equal(JSON.parse(run(['report','--json'])).evidence.readiness,'reviewed-with-evidence');
+});

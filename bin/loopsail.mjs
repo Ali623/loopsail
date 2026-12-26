@@ -33,6 +33,9 @@ const help = `LoopSail | A workflow for building software in any language
   loopsail create ledger DIR      Runnable offline project (also queue and hours)
   loopsail run --scope src        Managed roles, Linux + Bubblewrap + configured CLI
   loopsail clean | rescue | audit Inspect the project without editing it
+  loopsail changes [--yes]       Compare or save a hash baseline. Filter with --scope
+  loopsail gate [-]              Inspect evidence and findings, optionally from stdin
+  loopsail restore-stage NAME    Preview previous local snapshot. --yes selects it
   loopsail context --json         Source inventory, exclusions and fingerprints
   loopsail dashboard              Write a private HTML snapshot
   loopsail deploy frontend        Preview a local staging copy. --yes writes it
@@ -61,8 +64,8 @@ Other actions
 Options
   -C DIR                      Project directory, created if needed by init
   --stack "any tools"         Language and framework preference
-  --check "cmd arg"           Repeat for multiple checks. Replaces saved checks.
-  --criterion "text"          Acceptance criterion for a brief, repeatable
+  --check "cmd arg"           Repeat for all checks. Keep accepted task checks.
+  --criterion "text"          Brief criterion or review evidence "1 observation"
   --task "text"               Add a task when completing a plan, repeatable
   --pause-plan                Require manual plan confirmation at setup
   --revision N                 Require the current loopsail next --json revision

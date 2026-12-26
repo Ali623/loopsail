@@ -58,7 +58,7 @@ export function execute(root, raw, input, seconds, env = process.env) {
 }
 
 function emptySuite(output) {
-  if (/(?:\b0 tests? (?:ran|collected)|\btests 0\b|Ran 0 tests|no tests ran|no tests found)/i.test(output)) return true;
+  if (/(?:\b0 tests? (?:ran|collected)|\btests 0\b|Ran 0 tests|no tests ran|^no tests found)/im.test(output)) return true;
   const total = output.match(/^[#\u2139\s]*tests\s+(\d+)\s*$/im);
   const skipped = output.match(/^[#\u2139\s]*skipped\s+(\d+)\s*$/im);
   return Boolean(total && skipped && Number(total[1]) === Number(skipped[1]));
@@ -76,7 +76,7 @@ export async function runChecks(commands, runCommand, log, {rejectEmpty = true} 
     log('Checking ' + command);
     const run = await runCommand(cmd);
     const output = cleanOutput(run.stdout + '\n' + run.stderr);
-    const empty = rejectEmpty && run.passed && emptySuite(output);
+    const empty = rejectEmpty && run.passed && (emptySuite(cleanOutput(run.stdout)) || emptySuite(cleanOutput(run.stderr)));
     const passed = run.passed && !empty;
     results.push({ command, passed, reason: empty ? 'zero tests' : run.reason,
       durationMs: run.durationMs, output: passed ? '' : output });
