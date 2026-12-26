@@ -63,6 +63,16 @@ Read [the managed walkthrough](PROVIDERS.md). A managed JavaScript worker receiv
 
 Read [the example worker](../examples/managed-worker.mjs). Each role starts fresh with the same provider. A proposed write requires an operator-provided scope. A required check is never selected by a worker. For stronger coverage keep independent tests outside editable scopes. A role can still reason incorrectly. The review decision is a signal, not proof.
 
+### Link the final review to requirements
+
+For a passing review, include the brief criteria the reviewer actually checked. Use one-based integers in original brief order, each at most once per response. Each detail must be nonblank, contain no null characters and fit within 2,000 characters before trimming.
+
+```json
+{"verdict":"pass","summary":"Checked the greeting","evidence":[{"criterion":1,"detail":"The greeting test displayed Hello on startup"}]}
+```
+
+In managed mode only the final reviewer saves these links. QA and security passes record their summaries separately. Existing drivers can omit the array, but the [evidence gate](WORKFLOW.md#evidence-and-ci) requires at least one observation for each brief criterion across accepted tasks.
+
 ## Trusted legacy scripts
 
 `loopsail auto --driver "node ../tool.mjs"` runs a fully trusted local program directly in the working tree. This compatibility path predates the managed protocol and can change arbitrary files. Only use code you have reviewed. The input is the project packet itself, and build/fix responses contain a summary after the program writes files. Use `--review-driver` only for another trusted local program. Named assistant invocations use `loopsail run`. The old `auto --agent` syntax is refused.

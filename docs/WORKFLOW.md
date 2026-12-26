@@ -179,11 +179,28 @@ loopsail verify
 loopsail gate
 ```
 
-JSON review responses may include `"evidence":[{"criterion":1,"detail":"Save test persisted the record across restart"}]`. Review observations are claims. The report lists commands run during review separately. A new review replaces that task's links. Older records without links still load. To add missing links, reopen the last task, check it, review the outcomes again and complete final checks.
+JSON review responses may include `"evidence":[{"criterion":1,"detail":"Save test persisted the record across restart"}]`. Review observations are claims. In `loopsail report --json`, each observation includes the commands that ran before that task review. The same list applies to every observation on the task. A new review replaces that task's links. Older records without links still load. For a completed project, `loopsail reopen` reopens only the last task. Check it, review the outcomes again and complete final checks. This cannot populate missing automated review records on earlier tasks.
 
-The report distinguishes incomplete, stale, manual-only, unverified, checks-only and reviewed-with-evidence states. Manual completion remains valid for guided work. Automated verification requires a command. Recognized empty and all-skipped Node summaries fail. Output recognition is heuristic. Keep independent owner tests in the top-level independent-tests directory. Whole-file proposals cannot edit that directory. Direct editors and trusted local drivers can.
+Use `loopsail report --json` to inspect `evidence.readiness` and `evidence.missing`. The latter lists criterion numbers without observations on accepted tasks.
 
-Run verify before gate. The gate reads saved results and static findings. It exits 1 on missing links, missing automated task evidence, stale or incomplete work, blocking findings or weak assertions. Inspect exclusions separately. This optional CI step does not certify coverage or deploy software.
+| Readiness | Meaning |
+|---|---|
+| `incomplete` | Work remains before the ready stage. Follow `loopsail next`. |
+| `stale` | Files changed since checks. Reopen, check and review again. |
+| `manual-only` | Final acceptance used a manual observation. Automated verification requires a command. |
+| `unverified` | The ready record lacks final results and manual evidence. |
+| `checks-only` | Final results exist but one or more criterion links are missing, or there are no criteria. |
+| `reviewed-with-evidence` | Final results exist and every criterion has a review observation. The gate can still find blockers. |
+
+Run `loopsail verify` first and stop if it fails. Then run `loopsail gate` in the same trusted checkout. It reads saved results and scans files without rerunning tests. Exit 1 indicates missing links, missing automated checks before task acceptance, stale or incomplete work, missing or failed final results, blocking findings or weak assertions. Inspect `blockers` and `missing` in the JSON output. Review scan exclusions separately with `loopsail context --json`. Neither command deploys software.
+
+### Check limits
+
+After a task is accepted, keep every existing check command when adding checks in that cycle. Repeat `--check` for each one. If a passing local check changes tracked inputs, inspect the changes and repeat the check. For final checks, reopen first.
+
+LoopSail recognizes some empty suites and Node summaries where the skipped count equals the total. It inspects only the last 3,000 cleaned characters of each output stream. Long logs and mixed skipped and TODO tests can hide a run with no successful tests. Configure the runner itself to fail in those cases.
+
+Keep owner tests in the top-level `independent-tests/` directory. Whole-file proposals cannot edit that directory. Direct editors and trusted local drivers can.
 
 ### External findings
 
@@ -193,7 +210,7 @@ Pipe one JSON document to `loopsail gate -`. Use the current revision from `loop
 {"version":1,"revision":"SOURCE_HASH","findings":[{"severity":"block","message":"Browser checkout failed"}]}
 ```
 
-Use severity review for advice. Extensions can only add findings. A malformed or stale report fails with exit 2. LoopSail never executes report content.
+Use `review` for advice and `block` to fail the gate. Supply at most 500 findings with a nonblank message of up to 500 characters each. The input limit is 524,288 JavaScript string units. Results apply only to this invocation. Extensions can only add findings. A malformed or stale report fails with exit 2. LoopSail never executes report content.
 
 ### Change tracking and local recovery
 
