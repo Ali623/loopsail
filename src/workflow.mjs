@@ -232,3 +232,11 @@ export function guard(s, currentFingerprint) {
     throw new Stop('Files changed since the last check. Run loopsail reopen, then check and review again.');
   }
 }
+
+export function preserveRegressionChecks(s, next) {
+  if (!s.tasks.some(t => t.done)) return;
+  for (const command of s.checks) {
+    ensure(next.some(c => JSON.stringify(c) === JSON.stringify(command)),
+      'Keep all earlier checks for regression coverage. Repeat --check for each command.');
+  }
+}

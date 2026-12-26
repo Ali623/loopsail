@@ -1,3 +1,4 @@
+import {preserveRegressionChecks} from './workflow.mjs';
 import {planning,pendingPlan} from './planning.mjs';
 import {branchGuide} from './branch.mjs';
 import fs from 'node:fs';
@@ -158,6 +159,7 @@ export async function extended(root,cmd,value,extra,o){
       ensure(!pendingPlan(s),'Finish assistant planning and approve first. See loopsail next.');
       if(o.check){
         ensure(!['ready','review','final'].includes(s.stage),'Reopen before changing checks.');
+        preserveRegressionChecks(s,o.check.map(argv));
         s.checks=o.check.map(argv);record(s,'checks-set',JSON.stringify(s.checks));
       }
       console.log(branchGuide(store.root,{cycle:s.cycle}));

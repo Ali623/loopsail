@@ -89,6 +89,8 @@ export function applyFiles(root,proposal,scope,revision,preview=false){
   const seen=new Set();
   const rows=proposal.files.map(item=>{
     const key=item.path;
+    ensure(typeof key === 'string' && !/^independent-tests(?:\/|$)/i.test(key),
+      'Keep independent-tests under owner control.');
     const p=output(root,key);
     ensure(scope.some(s=>s===key||key.startsWith(s.replace(/\/$/,'')+'/')),'Outside approved scope: '+key);
     ensure(!seen.has(key.toLowerCase()),'Duplicate path.');seen.add(key.toLowerCase());

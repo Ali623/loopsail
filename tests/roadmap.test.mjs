@@ -28,3 +28,36 @@ test('review observations are linked to brief criteria, separate from test outco
   assert.equal(assessment(s).readiness,'checks-only');
   assert.equal(assessment(s,true).readiness,'stale');
 });
+
+import {preserveRegressionChecks} from '../src/workflow.mjs';
+import {testStage} from '../src/runner.mjs';
+import {applyFiles} from '../src/guard.mjs';
+import {fingerprint} from '../src/util.mjs';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+function folder(t) {
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'loopsail-tests-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  return root;
+}
+
+test('protect independent files and keep previous check commands',t=>{
+  const root=folder(t);
+  const files=[{path:'independent-tests/a',base:null,content:'test'}];
+  assert.throws(()=>applyFiles(root,{files},['independent-tests'],fingerprint(root)),/owner control/);
+  const s={tasks:[{done:true}],checks:[['test']]};
+  assert.throws(()=>preserveRegressionChecks(s,[['lint']]),/regression/);
+  preserveRegressionChecks(s,[['lint'],['test']]);
+});
+
+test('edits during a passing check require another run',async t=>{
+  const root=folder(t);
+  const s=create('goal','any',[[process.execPath,'-e',"require('fs').writeFileSync('file','x')"]]);
+  s.stage='check';
+  await assert.rejects(testStage(root,s,10,()=>{}),/changed during checks/);
+  assert.equal(s.stage,'check');
+  await testStage(root,s,10,()=>{});
+  assert.equal(s.stage,'review');
+});

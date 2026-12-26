@@ -9,7 +9,8 @@ export async function testStage(root, state, timeout, log, manual) {
   guard(state, before);
   const runs = manual ? [] : await checks(root, state.checks, timeout, log);
   const after = fingerprint(root);
-  if (state.stage === 'final' && before !== after && runs.every(r => r.passed)) {
+  if (before !== after && runs.every(r => r.passed)) {
+    if (state.stage === 'check') throw new Stop('Files changed during checks. Inspect the changes and repeat loopsail check.');
     throw new Stop('Files changed during final checks. Run loopsail reopen and review the changes.');
   }
   checked(state, runs, after, manual ?? null);

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {preserveRegressionChecks} from '../src/workflow.mjs';
 import { assessment } from '../src/evidence.mjs';
 import { dashboardText } from '../src/presentation.mjs';
 import { route } from '../src/assistant-router.mjs';
@@ -128,6 +129,7 @@ function setChecks(s, options) {
   const fresh = options.check.map(argv);
   if (JSON.stringify(fresh) === JSON.stringify(s.checks)) return;
   ensure(!['ready','review','final'].includes(s.stage), 'Reopen this task before changing accepted checks.');
+  preserveRegressionChecks(s,fresh);
   s.checks = fresh;
   record(s, 'checks-set', fresh.map(display).join(' / '));
 }
