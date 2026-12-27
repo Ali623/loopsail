@@ -1,3 +1,4 @@
+import {collectResults, readResults} from './test-results.mjs';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -25,6 +26,7 @@ export function execute(root, raw, input, seconds, env = process.env) {
   return new Promise((resolve) => {
     let stdout = '', stderr = '', failure = '', ended = false;
     const start = Date.now();
+    const out = collectResults(), err = collectResults();
     const child = spawn(file, args, { env, cwd: root, shell: false, windowsHide: true,
       detached: process.platform !== 'win32', stdio: ['pipe', 'pipe', 'pipe'] });
     function stop(why) {
@@ -40,7 +42,7 @@ export function execute(root, raw, input, seconds, env = process.env) {
       if (ended) return;
       ended = true;
       clearTimeout(timer);
-      resolve({ stdout, stderr, passed: code === 0 && !failure,
+      resolve({ stdout, stderr, reports:[out.finish(), err.finish()], passed: code === 0 && !failure,
         reason: failure || (signal ? 'signal ' + signal : 'exit ' + code),
         durationMs: Date.now() - start });
     }
@@ -51,24 +53,21 @@ export function execute(root, raw, input, seconds, env = process.env) {
     child.stdout.setEncoding('utf8');
     child.stderr.setEncoding('utf8');
     child.stdout.on('data', chunk => {
+      out.write(chunk);
       stdout = (stdout + chunk).slice(-2097152);
     });
-    child.stderr.on('data', chunk => { stderr = (stderr + chunk).slice(-16384); });
+    child.stderr.on('data', chunk => {
+      err.write(chunk);
+      stderr = (stderr + chunk).slice(-16384);
+    });
   });
-}
-
-function emptySuite(output) {
-  if (/(?:\b0 tests? (?:ran|collected)|\btests 0\b|Ran 0 tests|no tests ran|^no tests found)/im.test(output)) return true;
-  const total = output.match(/^[#\u2139\s]*tests\s+(\d+)\s*$/im);
-  const skipped = output.match(/^[#\u2139\s]*skipped\s+(\d+)\s*$/im);
-  return Boolean(total && skipped && Number(total[1]) === Number(skipped[1]));
 }
 
 export async function checks(root, commands, seconds, log) {
   return runChecks(commands, cmd => execute(root, cmd, '', seconds), log);
 }
 
-export async function runChecks(commands, runCommand, log, {rejectEmpty = true} = {}) {
+export async function runChecks(commands, runCommand, log) {
   if (!commands.length) throw new Stop('Add a verification command with --check "your command", or use loopsail check --manual "what you verified" in guided mode.');
   const results = [];
   for (const cmd of commands) {
@@ -76,10 +75,13 @@ export async function runChecks(commands, runCommand, log, {rejectEmpty = true} 
     log('Checking ' + command);
     const run = await runCommand(cmd);
     const output = cleanOutput(run.stdout + '\n' + run.stderr);
-    const empty = rejectEmpty && run.passed && (emptySuite(cleanOutput(run.stdout)) || emptySuite(cleanOutput(run.stderr)));
-    const passed = run.passed && !empty;
-    results.push({ command, passed, reason: empty ? 'zero tests' : run.reason,
-      durationMs: run.durationMs, output: passed ? '' : output });
+    const reports = run.reports ?? [readResults(run.stdout), readResults(run.stderr)];
+    const failure = reports.find(r => r.failure)?.failure;
+    const passed = run.passed && !failure;
+    const tests = reports.flatMap(r => r.summaries);
+    results.push({ command, argv:[...cmd], tests, passed,
+      reason:run.passed && failure ? failure : run.reason,
+      durationMs:run.durationMs, output:passed ? '' : output });
     if (!passed) break;
   }
   return results;

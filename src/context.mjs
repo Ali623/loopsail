@@ -5,6 +5,7 @@ import {progress, nextAction} from './guide.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { display, ensure, exists } from './util.mjs';
+import {assessment} from './evidence.mjs';
 import { stages } from './workflow.mjs';
 
 export const bridges = {
@@ -55,8 +56,9 @@ export function packet(s, stale = false) {
   return {
     version: 1, revision: s.history.length, managed: !!s.managed, profile: s.profile, goal: s.goal, stack: s.stack, cycle: s.cycle,
     stage: s.stage, role: phase.role, instruction: phase.instruction, stale,
-    brief: s.brief, design: s.design,
-    tasks: s.tasks.map(({title, done, acceptance}) => ({title, done, acceptance})),
+    brief: s.brief, design: s.design, readiness:assessment(s,stale).readiness,
+    decisions:s.decisions ?? [], reviewProvider:s.reviewProvider,
+    tasks: s.tasks.map(({id, title, done, acceptance, depends}) => ({id, title, done, acceptance, depends})),
     taskNumber: s.tasks.length ? s.index + 1 : 0,
     current: s.tasks[s.index] ?? null, checks: s.checks, verification: s.verification,
     feedback: s.feedback, notes: s.notes.slice(-6), blocker: s.blocker,
@@ -91,7 +93,9 @@ export function handoff(p, root) {
   if (p.verification) lines.push('Last verification: ' +
     (p.verification.manual ? 'manual: ' + p.verification.manual : 'automated, passed'));
   if (p.feedback) lines.push('', section('Feedback (' + p.feedback.kind + ')'), p.feedback.message);
+  for (const decision of p.decisions ?? []) lines.push('', 'Decision: '+decision);
   for (const note of p.notes) lines.push('', (note.question ? note.question + '\n' : '') + 'Note: ' + note.message);
+  if (p.stage === 'ready') lines.push('', 'Evidence: '+p.readiness+' | Run loopsail gate before release review.');
   if (p.blocker) lines.push('', 'Question: ' + p.blocker);
   if (p.stale) lines.push('', 'Files changed after the checks. Reopen this task before accepting it.');
   lines.push('', interactive ? gold('Next')+'  '+bold(p.next) : 'Next: ' + p.next);

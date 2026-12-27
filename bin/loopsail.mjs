@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {verify} from '../src/verification.mjs';
 import {preserveRegressionChecks} from '../src/workflow.mjs';
 import { assessment } from '../src/evidence.mjs';
 import { dashboardText } from '../src/presentation.mjs';
@@ -11,14 +12,13 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { ensure, Stop, argv, count, string, display, fingerprint } from '../src/util.mjs';
 import { Store, workflowDir } from '../src/store.mjs';
-import { create, record, result, answer, confirmation, guard, reopen, newCycle, checked } from '../src/workflow.mjs';
+import { create, record, result, answer, confirmation, guard, reopen, newCycle } from '../src/workflow.mjs';
 import { setup } from '../src/setup.mjs';
 import { detect } from '../src/stack.mjs';
 import { agreement, connect, handoff, packet, prompt, report, status } from '../src/context.mjs';
-import { checks, driver, parseResponse } from '../src/process.mjs';
+import { driver, parseResponse } from '../src/process.mjs';
 import { auto, testStage } from '../src/runner.mjs';
 import { allowed, routes, extended } from '../src/commands.mjs';
-import { confinedChecks } from '../src/managed.mjs';
 import { read, planningHandoff, assistantPrefix } from '../src/project.mjs';
 import { demo } from '../src/demo.mjs';
 
@@ -34,6 +34,8 @@ const help = `LoopSail | A workflow for building software in any language
   loopsail run --scope src        Managed roles, Linux + Bubblewrap + configured CLI
   loopsail clean | rescue | audit Inspect the project without editing it
   loopsail changes [--yes]       Compare or save a hash baseline. Filter with --scope
+  loopsail decision "Text"       Save a project decision for future handoffs
+  loopsail protect              Inspect independent test changes before approval
   loopsail gate [-]              Inspect evidence and findings, optionally from stdin
   loopsail restore-stage NAME    Preview previous local snapshot. --yes selects it
   loopsail context --json         Source inventory, exclusions and fingerprints
@@ -73,6 +75,7 @@ Options
   --manual "evidence"         Guided verification only, if no commands are configured
   --agent NAME                Install claude, codex, gemini, opencode, aider, copilot, generic, manual
   --scope PATH                Repeated exact file or folder for managed writes
+  --reviewer NAME              Explicit final reviewer for managed run
   --review-driver "cmd"       Use another JSON driver for review
   --max-steps N               Auto step limit per invocation (default 40)
   --max-fixes N               Auto repair limit per task (default 3)
@@ -115,9 +118,9 @@ function guided(s, summary, opts) {
   }
   if (s.stage === 'review') return result(s, { verdict: 'pass', summary,
     evidence:opts.criterion?.map(line => {
-      const match = /^(\d+)\s+(.+)$/.exec(line);
+      const match = /^(\d+)(?:@(\d+))?\s+(.+)$/.exec(line);
       ensure(match, 'Use --criterion "1 test and observation" during review.');
-      return {criterion:Number(match[1]), detail:match[2]};
+      return {criterion:Number(match[1]), check:match[2] ? Number(match[2]) : undefined, detail:match[3]};
     }) });
   if (['build','fix'].includes(s.stage)) return result(s, { summary });
   throw new Stop('Use the command shown by loopsail next.');
@@ -235,7 +238,7 @@ async function main() {
       for (const c of evidence.criteria) {
         log(c.id+'. '+c.text);
         if (!c.observations.length) log('  No linked evidence');
-        for (const o of c.observations) log('  '+o.task+' | '+o.detail);
+        for (const o of c.observations) log('  '+o.task+' | '+o.detail+' | '+(o.confirmed ? o.command : 'no current test link'));
       }
       return;
     }
@@ -274,21 +277,13 @@ async function main() {
       return log('Created ' + connect(root, value).join(', '));
     }
     if (cmd === 'verify') {
-      if (s.stage !== 'ready') throw new Stop('Work is still at ' + s.stage + '. See loopsail next.');
-      guard(s, fingerprint(store.root));
-      const runs = s.managed ? await confinedChecks(store.root,s.checks,timeout) : await checks(store.root, s.checks, timeout, log);
-      const bad = runs.find(r => !r.passed);
-      if (bad) {
-        reopen(s, 'Previously accepted checks failed.');
-        checked(s, runs, fingerprint(store.root));
-        store.save(s);
-        throw new Stop('Verification failed. ' + bad.output);
-      }
-      guard(s, fingerprint(store.root));
+      const runs = await verify(store,s,timeout,log);
       log(branchGuide(store.root,s));
-      const evidence=runs.length?'PASS':'MANUAL EVIDENCE ONLY';
+      const evidence=assessment(s,false);
+      log('Command results only. Evidence: '+evidence.readiness+'. Use loopsail gate before release review.');
+      if (evidence.uncovered.length) log('Criteria without current test evidence: '+evidence.uncovered.join(', '));
       const prefix=assistant && assistantPrefix(root);
-      return log(evidence+' | '+s.tasks.length+' tasks | '+runs.length+' automated checks.\nNext: '+(prefix||'loopsail')+' report');
+      return log('PASS | '+s.tasks.length+' tasks | '+runs.length+' automated checks.\nNext: '+(prefix||'loopsail')+' report');
     }
     if(pendingPlan(s) && ['done','submit','auto'].includes(cmd)) throw new Stop('Continue in your assistant with loopsail planning.');
     if (cmd === 'auto') {

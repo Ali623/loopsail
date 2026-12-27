@@ -1,3 +1,4 @@
+import {observation} from './evidence.mjs';
 import { ensure, string, Stop, argv } from './util.mjs';
 
 export const stages = {
@@ -38,7 +39,7 @@ export const stages = {
     role: 'Reviewer',
     instruction: 'Read the actual implementation and tests. Review the current task against its acceptance criteria ' +
       'and earlier work. Look for regressions and missing edge cases. Do not edit files. ' +
-      'Return verdict "changes" with a concrete fix if anything blocks acceptance. Otherwise return "pass" with evidence. Include evidence as an array of {criterion: 1, detail: "test and observation"} for brief criteria demonstrated, numbered from 1.',
+      'Return verdict "changes" with a concrete fix if anything blocks acceptance. Otherwise return "pass" with evidence. Include evidence as an array of {criterion: 1, detail: "test and observation"} for brief criteria demonstrated, numbered from 1. When several test commands pass, include check (1-based command number).',
     example: { verdict: 'pass', summary: 'Evidence or precise requested changes' },
     manual: 'loopsail done "Why it passes" --criterion "1 test and observation"   or   loopsail fix "What is still wrong"',
   },
@@ -97,14 +98,25 @@ export function newCycle(s, goal) {
   const next = create(goal, s.stack, s.checks, s.confirm);
   const { history, archives, ...snapshot } = s;
   Object.assign(s, next, { history, archives: [...archives, snapshot], cycle: s.cycle + 1 });
+  delete s.reviewProvider;
   record(s, 'started', s.goal);
 }
 
 export const taskRoles = ['designer','frontend','backend','developer','qa','operations'];
 
+export function dependencies(ids, index) {
+  if (ids === undefined) return index ? ['T'+index] : [];
+  ensure(Array.isArray(ids) && ids.length <= index && new Set(ids).size === ids.length &&
+    ids.every(id => typeof id === 'string' && /^T[1-9]\d*$/.test(id) && Number(id.slice(1)) <= index),
+    'List distinct earlier task IDs in depends. Put prerequisites before dependent tasks.');
+  return [...ids];
+}
+
 export function parseBrief(response) {
-  return { summary: string(response.summary, 'Summary'),
-    criteria: list(response.criteria, 'criteria', 30).map(c => string(c, 'Criterion', 1200)) };
+  const criteria = list(response.criteria, 'criteria', 30).map(c => string(c, 'Criterion', 1200));
+  ensure(new Set(criteria.map(c => c.toLowerCase().replace(/\s+/g,' '))).size === criteria.length,
+    'Combine duplicate criteria or describe distinct outcomes.');
+  return {summary:string(response.summary, 'Summary'), criteria};
 }
 
 export function result(s, response, actor = 'operator') {
@@ -126,7 +138,7 @@ export function result(s, response, actor = 'operator') {
     }
     case 'plan': {
       const tasks = list(response.tasks, 'tasks', 50).map((t,i) => ({
-        id: 'T'+(i+1), depends: i ? ['T'+i] : [],
+        id: 'T'+(i+1), depends: dependencies(t?.depends,i),
         role: taskRoles.includes(t?.role) ? t.role : 'developer',
         title: string(t?.title, 'Task title', 500), acceptance: string(t?.acceptance, 'Task acceptance', 2000),
         fixes: 0, done: false, work: '', review: '',
@@ -159,7 +171,8 @@ export function result(s, response, actor = 'operator') {
         ensure(Number.isInteger(id) && id > 0 && id <= s.brief.criteria.length && !seen.has(id),
           'Use unique criterion numbers from the brief, starting at 1.');
         seen.add(id);
-        return {criterion:id, detail:string(entry.detail,'Evidence',2000)};
+        return {criterion:id, detail:string(entry.detail,'Evidence',2000),
+          ...observation(s.verification,id,entry.check)};
       });
       task.reviewChecks = s.verification?.results.map(r => r.command) ?? [];
       record(s, 'accepted', summary, { actor });

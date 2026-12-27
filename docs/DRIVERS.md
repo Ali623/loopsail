@@ -61,7 +61,7 @@ Read [the managed walkthrough](PROVIDERS.md). A managed JavaScript worker receiv
 | QA, security or review | `{"verdict":"pass","summary":"Evidence"}` or `{"verdict":"changes","summary":"Missing behavior"}` |
 | Any model step | `{"blocked":"One specific question for the operator"}` |
 
-Read [the example worker](../examples/managed-worker.mjs). Each role starts fresh with the same provider. A proposed write requires an operator-provided scope. A required check is never selected by a worker. For stronger coverage keep independent tests outside editable scopes. A role can still reason incorrectly. The review decision is a signal, not proof.
+Read [the example worker](../examples/managed-worker.mjs). Each role starts fresh. The final reviewer can use an explicitly selected second provider. A proposed write requires an operator-provided scope. A required check is never selected by a worker. For stronger coverage keep independent tests outside editable scopes. A role can still reason incorrectly. The review decision is a signal, not proof.
 
 ### Link the final review to requirements
 
@@ -71,7 +71,7 @@ For a passing review, include the brief criteria the reviewer actually checked. 
 {"verdict":"pass","summary":"Checked the greeting","evidence":[{"criterion":1,"detail":"The greeting test displayed Hello on startup"}]}
 ```
 
-In managed mode only the final reviewer saves these links. QA and security passes record their summaries separately. Existing drivers can omit the array, but the [evidence gate](WORKFLOW.md#evidence-and-ci) requires at least one observation for each brief criterion across accepted tasks.
+In managed mode only the final reviewer saves these links. QA and security passes record their summaries separately. Set `check` to the one-based command index when multiple passing test commands apply. Existing drivers can omit the array, but the [evidence gate](WORKFLOW.md#evidence-and-ci) requires at least one observation for each brief criterion across accepted tasks.
 
 ## Trusted legacy scripts
 

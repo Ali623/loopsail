@@ -142,7 +142,7 @@ Run `loopsail report` to see which requirements have review observations. During
 loopsail done "Reviewed API validation" --criterion "1 POST with amount 0 returned HTTP 400"
 ```
 
-After final checks, use `loopsail verify` to rerun the configured commands. For a stricter release review, follow it with `loopsail gate`. The gate inspects saved evidence and scans the project. It can fail even when the commands pass, for example when a criterion has no linked observation.
+After final checks, use `loopsail verify` to rerun the configured commands. For a stricter release review, follow it with `loopsail gate`. The gate looks for implementation files and checks that every requirement links to a passing test command. LoopSail recognizes Node test summaries and a [portable results format](docs/WORKFLOW.md#check-limits). It can fail even when the commands pass, for example when a criterion has no linked observation.
 
 The offline recipes demonstrate repairs and verification. Their scripted reviews omit numbered observations, so expect a `checks-only` report. See [evidence and CI](docs/WORKFLOW.md#evidence-and-ci) for details.
 
@@ -182,7 +182,7 @@ The workflow pauses on missing information, failed checks that exceed the repair
 
 - **Guided setup.** Make architecture, stack and design choices with recommendations along the way.
 - **Project memory.** Keep task progress, decisions and test evidence in local project state. Check whether the current files still match the last verified result.
-- **One assistant, several roles.** The experimental managed runner uses separate development, QA, security and review turns from the selected provider.
+- **One assistant, several roles.** The experimental managed runner uses separate development, QA, security and review turns from the selected provider. You can choose a second provider for final review.
 - **Existing codebases.** Rescue inspects a project. Clean flags duplication, unfinished work and other basic quality issues. Audit flags potential credential literals.
 - **Team projects.** Reserve tasks across local Git worktrees and track component revisions.
 - **Full-stack projects.** Preview frontend themes and stage verified frontend and backend components separately.

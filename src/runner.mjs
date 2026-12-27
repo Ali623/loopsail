@@ -1,3 +1,4 @@
+import {checkBaseline} from './protection.mjs';
 import { ensure, Stop, fingerprint } from './util.mjs';
 import { ask, checks } from './process.mjs';
 import { packet } from './context.mjs';
@@ -5,9 +6,11 @@ import { checked, guard, record, result } from './workflow.mjs';
 
 export async function testStage(root, state, timeout, log, manual) {
   ensure(['check','final'].includes(state.stage), 'No check is due. Run loopsail next.');
+  checkBaseline(root,state);
   const before = fingerprint(root);
   guard(state, before);
   const runs = manual ? [] : await checks(root, state.checks, timeout, log);
+  checkBaseline(root,state);
   const after = fingerprint(root);
   if (before !== after && runs.every(r => r.passed)) {
     if (state.stage === 'check') throw new Stop('Files changed during checks. Inspect the changes and repeat loopsail check.');

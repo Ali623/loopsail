@@ -1,15 +1,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {inventory} from './guard.mjs';
-import {detect} from './stack.mjs';
+import {detect,fileRole} from './stack.mjs';
 import {applyFiles} from './guard.mjs';
 export function scan(root,mode='rescue',fix=false){
   const tree=inventory(root),issues=[...tree.issues],seen=new Map(),files=[];
-  let tests=0;
+  let tests=0, implementationFiles=0;
   for(const f of tree.files){
     const src=fs.readFileSync(path.join(root,f.path),'utf8');
     const add=(rule,action,line,severity='review')=>issues.push({severity,path:f.path,line,rule,action});
-    if(/(^|\/)(test[s_./-]|.*[.-](?:test|spec)\.)/i.test(f.path))tests++;
+    const role=fileRole(f.path);
+    if(role==='test')tests++;
+    if(role==='implementation' && src.trim())implementationFiles++;
     if(src.length>120&&seen.has(f.hash))add('duplicate file','Compare with '+seen.get(f.hash)+' before consolidating.');
     seen.set(f.hash,f.path);
     if(mode!=='audit'){
@@ -34,7 +36,7 @@ export function scan(root,mode='rescue',fix=false){
   if(mode==='rescue'){
     for(const f of tree.omitted.filter(x=>x.reason==='large or special'))issues.push({severity:'review',path:f.path,rule:'large file omitted',action:'Review this file manually before planning automatic repairs.'});
   }
-  const output={mode,revision:tree.revision,filesRead:tree.files.length,excluded:tree.omitted.length,stack:detect(root),issues:issues.sort((a,b)=>a.severity.localeCompare(b.severity)),proposed:files.map(f=>f.path)};
+  const output={mode,implementationFiles,revision:tree.revision,filesRead:tree.files.length,excluded:tree.omitted.length,stack:detect(root),issues:issues.sort((a,b)=>a.severity.localeCompare(b.severity)),proposed:files.map(f=>f.path)};
   if(fix&&files.length)output.applied=applyFiles(root,{files},output.proposed,tree.revision);
   return output;
 }

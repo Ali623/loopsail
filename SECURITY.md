@@ -15,7 +15,7 @@ Use trusted working copies and keep a backup. This is a developer preview. Do no
 
 ## Evidence and external tools
 
-Whole-file proposals reject paths under the top-level `independent-tests/` directory. This protection applies to proposals even when the selected scope includes that directory. Editors, trusted drivers and host check commands can still change files. Retaining the same command across tasks does not freeze its underlying test code.
+Whole-file proposals reject paths under the top-level `independent-tests/` directory. This protection applies to proposals even when the selected scope includes that directory. Editors, trusted drivers and host check commands can still change files. The baseline detects changes to independent tests at check boundaries. A local operator can approve a new baseline. A test summary is a claim by the running program. Retaining the same command across tasks does not freeze its underlying test code.
 
 Review observations are supplied by people or assistants. The gate checks for links and saved results. It cannot determine whether a test proves a requirement. Keep independent checks in trusted CI and configure them to fail when no tests run.
 

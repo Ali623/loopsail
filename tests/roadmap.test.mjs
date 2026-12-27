@@ -88,13 +88,13 @@ test('native managed adapters isolate authentication lists and reject unknown pr
   assert.ok(!adapter('claude').args.includes('new'));
 });
 
-import {gate} from '../src/evidence.mjs';
+import {gate,checkId} from '../src/evidence.mjs';
 
 test('gate requires current automated results, linked reviews and no blocking findings',()=>{
   const s={stage:'ready',brief:{criteria:['save']},checks:[['test']],
-    tasks:[{done:true,reviewChecks:['test'],evidence:[{criterion:1,detail:'saved'}]}],
-    verification:{fingerprint:'hash',results:[{passed:true}]}};
-  const scan={revision:'hash',issues:[]};
+    tasks:[{done:true,reviewChecks:['test'],evidence:[{criterion:1,detail:'saved',revision:'hash',checkId:checkId(['test'])}]}],
+    verification:{fingerprint:'hash',results:[{passed:true,argv:['test'],tests:[{passed:1,failed:0,criteria:[]}]}]}};
+  const scan={revision:'hash',issues:[],implementationFiles:1};
   assert.ok(gate(s,scan).passed);
   assert.ok(!gate(s,{...scan,revision:'changed'}).passed);
   assert.ok(!gate(s,{...scan,issues:[{severity:'block'}]}).passed);
@@ -149,7 +149,8 @@ test('CLI rejects a real empty suite, resumes and applies external reports',t=>{
   run(['done','design']);
   run(['done','built']);
   assert.match(run(['check'],1),/zero tests/);
-  fs.writeFileSync(path.join(root,'sum.test.mjs'),"import test from 'node:test'; import assert from 'node:assert/strict'; test('sum',()=>assert.equal(1+1,2));");
+  fs.writeFileSync(path.join(root,'sum.mjs'),'export const sum=(a,b)=>a+b;');
+  fs.writeFileSync(path.join(root,'sum.test.mjs'),"import {sum} from './sum.mjs'; import test from 'node:test'; import assert from 'node:assert/strict'; test('sum',()=>assert.equal(sum(1,1),2));");
   run(['done','added test']);
   run(['check']);
   run(['done','reviewed','--criterion','1 sum test']);

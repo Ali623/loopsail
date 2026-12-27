@@ -52,3 +52,10 @@ export function detect(root) {
   }
   return { stack, suggestions };
 }
+
+export function fileRole(name) {
+  if (/(^|\/)(?:independent-tests|__tests__|tests?|specs?|checks?)(?:[.\/]|$)|(^|\/)(test_|spec_)|[._-](test|spec)\./i.test(name))
+    return 'test';
+  if (/^(docs?|examples)\/|\.(md|rst|txt|lock|json|ya?ml|toml)$/i.test(name)) return 'metadata';
+  return 'implementation';
+}

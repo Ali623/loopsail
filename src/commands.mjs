@@ -1,5 +1,5 @@
-import {extendGate} from './findings.mjs';
-import {gate} from './evidence.mjs';
+import {protect,checkBaseline} from './protection.mjs';
+import {inspectGate} from './verification.mjs';
 import {changes} from './changes.mjs';
 import {preserveRegressionChecks} from './workflow.mjs';
 import {planning,pendingPlan} from './planning.mjs';
@@ -23,8 +23,8 @@ import {record,reopen} from './workflow.mjs';
 export const routes={
  install:['agent','yes','dry-run'],configure:['agent','yes','dry-run'],uninstall:['yes','dry-run'],doctor:['json'],
  planning:[],start:['questionnaire','team','kind','type','mode','repos','architecture','theme','data','login','hosting','review','ops','features','budget','stack','check'],
- preview:[],gate:[],changes:['scope','yes'],context:['json'],clean:['json','apply','yes','check','timeout'],audit:['json'],rescue:['json','check','timeout'],dashboard:[],
- create:[],benchmark:['json'],recover:['yes'],rollback:['yes'],apply:['scope','yes'],run:['agent','worker','scope','check','max-fixes','max-steps','timeout'],
+ preview:[],decision:[],protect:['yes','revision'],gate:[],changes:['scope','yes'],context:['json'],clean:['json','apply','yes','check','timeout'],audit:['json'],rescue:['json','check','timeout'],dashboard:[],
+ create:[],benchmark:['json'],recover:['yes'],rollback:['yes'],apply:['scope','yes'],run:['agent','reviewer','worker','scope','check','max-fixes','max-steps','timeout'],
  monitor:[],team:['id','owner'],workspace:['path','id','contract'],deploy:['yes'],'restore-stage':['yes'],share:[],alert:[],plan:[],review:[],sync:[],unlock:['yes']
 };
 const guidedOptions=['revision','mode','from'];
@@ -99,6 +99,7 @@ export async function extended(root,cmd,value,extra,o){
     return o.json?out(doc):console.log(displayScan(doc));
   }
   const store=new Store(root);
+  if(cmd==='protect')return store.write(s=>out(protect(store,s,o)));
   if(cmd==='planning') return out(await planning(store,value));
   if(cmd==='unlock'){
     const st=fs.lstatSync(store.lock);
@@ -133,11 +134,11 @@ export async function extended(root,cmd,value,extra,o){
     return console.log('Healthy '+value);
   }
   if(['rollback','recover','apply'].includes(cmd)){
-    function change(){
+    function change(commit){
       if(cmd==='apply'){
         ensure(value,'Supply a JSON proposal with revision and files.');
         const doc=JSON.parse(fs.readFileSync(path.resolve(root,value),'utf8'));
-        const paths=applyFiles(root,doc,o.scope,doc.revision,!o.yes);
+        const paths=applyFiles(root,doc,o.scope,doc.revision,!o.yes,commit);
         return out({preview:!o.yes,paths,project:store.root,branchAdvice:branchGuide(store.root),
           next:o.yes?'Inspect the files in the project folder. For a build or repair, run loopsail done "Summary".':'Check the destination and branch, then repeat with --yes to write.'});
       }
@@ -146,11 +147,14 @@ export async function extended(root,cmd,value,extra,o){
     }
     if(!store.present())return change();
     return store.write(s=>{
-      change();
-      if(o.yes){
+      const commit=(paths,id)=>{
         if(['ready','review','final'].includes(s.stage))reopen(s,'Recheck after local restore or proposal.');
-        record(s,cmd,'Operator requested '+cmd);store.save(s);
-      }
+        if(id)s.appliedTransaction=id;
+        record(s,cmd,'Operator requested '+cmd,{paths});
+        store.save(s);
+      };
+      change(commit);
+      if(o.yes && cmd!=='apply')commit();
     });
   }
   if(cmd==='run'){
@@ -158,17 +162,23 @@ export async function extended(root,cmd,value,extra,o){
     ensure(!chosen||!o.agent||chosen===o.agent,'Use loopsail configure to change provider.');
     ensure(!o.worker||!chosen||['manual','generic'].includes(chosen),'Use configure to select generic for a custom worker.');
     const provider=o.worker?'local':o.agent||chosen;
+    const reviewer=o.reviewer ? managedWorker(o.reviewer) : null;
     const worker=managedWorker(provider,o.worker?path.resolve(root,o.worker):null);
     return store.write(async s=>{
       ensure(!pendingPlan(s),'Finish assistant planning and approve first. See loopsail next.');
       if(o.check){
         ensure(!['ready','review','final'].includes(s.stage),'Reopen before changing checks.');
-        preserveRegressionChecks(s,o.check.map(argv));
-        s.checks=o.check.map(argv);record(s,'checks-set',JSON.stringify(s.checks));
+        const proposed=o.check.map(argv);
+        preserveRegressionChecks(s,proposed);
+        s.checks=proposed;
+        record(s,'checks-set',JSON.stringify(s.checks));
       }
       console.log(branchGuide(store.root,{cycle:s.cycle}));
       console.log('Approved files are written here. Managed checks run in an isolated copy.');
-      await managed(store,s,{provider,scope:o.scope||[],worker,timeout,maxSteps:max(o,'max-steps',40,1,500),maxFixes:max(o,'max-fixes',3,0,30)});
+      await managed(store,s,{
+        provider, reviewer, reviewProvider:o.reviewer, scope:o.scope||[], worker, timeout,
+        maxSteps:max(o,'max-steps',40,1,500), maxFixes:max(o,'max-fixes',3,0,30)
+      });
       console.log('READY | See loopsail report');
       console.log(branchGuide(store.root,s));
     });
@@ -179,25 +189,28 @@ export async function extended(root,cmd,value,extra,o){
     if(!s.alerts.includes(value)){s.alerts.push(value);record(s,'alert',value);store.save(s);}
     return out(s.alerts);
   });
-  const s=store.load();
-  if(cmd==='gate') {
-    let result=gate(s,scan(root));
-    if(value) {
-      ensure(value==='-','Pipe a JSON findings report into loopsail gate -');
-      let input='';
-      for await (const chunk of process.stdin.setEncoding('utf8')) {
-        input+=chunk;
-        ensure(input.length<=512*1024,'Findings report too large.');
-      }
-      result=extendGate(result,JSON.parse(input));
-      ensure(result.revision===fingerprint(root),'Files changed while reading findings.');
+  if(cmd==='decision')return store.write(s=>{
+    ensure(value?.trim() && value.length<=1000,'Give a project decision of 1 to 1000 characters.');
+    s.decisions??=[];
+    if(!s.decisions.includes(value.trim())){
+      ensure(s.decisions.length<30,'Decision limit reached. Record further details in project documentation.');
+      s.decisions.push(value.trim());
+      record(s,'decision',value.trim());
+      store.save(s);
     }
+    return out(s.decisions);
+  });
+  if(cmd==='gate') {
+    const result=await inspectGate(store,value);
     if(!result.passed)process.exitCode=1;
     return out(result);
   }
+  if(cmd==='restore-stage'||cmd==='deploy')return store.write(current=>{
+    if(cmd==='deploy')checkBaseline(root,current);
+    return out(cmd==='deploy'?stage(store,current,value,o):restoreStage(store.root,value,o.yes));
+  });
+  const s=store.load();
   if(cmd==='dashboard')return console.log('Open '+page(root,'report.html',dashboard(s,!!s.verification&&s.verification.fingerprint!==fingerprint(root))));
-  if(cmd==='restore-stage'||cmd==='deploy')return store.write(current=>
-    out(cmd==='deploy'?stage(store,current,value,o):restoreStage(store.root,value,o.yes)));
   if(cmd==='plan' && s.planDetails) return out({...share(s),brief:s.brief,stack:s.stack,details:s.planDetails});
   if(['share','plan'].includes(cmd))return out(share(s));
   if(cmd==='review')return out({stage:s.stage,task:s.tasks[s.index],lastCheck:s.verification,alerts:s.alerts,inspection:scan(root,'rescue')});

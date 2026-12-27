@@ -1,3 +1,4 @@
+import {checkBaseline} from './protection.mjs';
 import {adapter,managedLocation} from './adapters.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -65,12 +66,13 @@ export async function confinedChecks(root,cmds,timeout){
     return await runChecks(cmds, c => {
       const wrap=isolated(c,{workspace:work});
       return execute('/',wrap.args,'',timeout,wrap.env);
-    }, () => {}, {rejectEmpty:true});
+    }, () => {});
   }finally{fs.rmSync(work,{force:true,recursive:true});}
 }
 export async function stageRole(store,s,role,cfg){
   const data=present(store.root,s,role,cfg.scope);
-  const r=await execute('/',cfg.worker.args,JSON.stringify(data)+'\n',cfg.timeout,cfg.worker.env);
+  const worker=role==='reviewer' && cfg.reviewer ? cfg.reviewer : cfg.worker;
+  const r=await execute('/',worker.args,JSON.stringify(data)+'\n',cfg.timeout,worker.env);
   if(!r.passed) throw new Stop(role+' stopped: '+r.reason+' '+cleanOutput(r.stderr));
   ensure(fingerprint(store.root)===data.revision,'Files changed during '+role+'.');
   const reply=parseResponse(r.stdout);
@@ -82,11 +84,14 @@ export async function stageRole(store,s,role,cfg){
     record(s,role+'-passed',reply.summary.slice(0,2000),{actor:role});
   }else{
     const next=structuredClone(s);
-    result(next,reply,role);
+    result(next,reply,role==='reviewer' && cfg.reviewProvider ? 'reviewer/'+cfg.reviewProvider : role);
     if(['build','fix'].includes(s.stage)){
-      const paths=applyFiles(store.root,reply,cfg.scope,data.revision);
+      const paths=applyFiles(store.root,reply,cfg.scope,data.revision,false,(files,id)=>{
+        record(next,'files',files.join(', '),{paths:files,actor:role});
+        next.appliedTransaction=id;
+        store.save(next);
+      });
       console.log('Written in '+store.root+': '+paths.join(', '));
-      record(next,'files',paths.join(', '),{paths,actor:role});
     }
     Object.assign(s,next);
   }
@@ -96,9 +101,12 @@ export async function managed(store,s,cfg){
   ensure(s.checks.length,'Provide trusted --check commands before running.');
   ensure(!read(store.root,'transaction.json')?.active,'Run loopsail recover first.');
   ensure(!s.blocker,'Resolve the open question with loopsail answer.');
+  ensure(!s.reviewProvider || s.reviewProvider===cfg.reviewProvider,
+    'Resume with --reviewer '+s.reviewProvider+' to preserve the selected reviewer.');
+  if(cfg.reviewProvider)s.reviewProvider=cfg.reviewProvider;
   s.confirm=true;
   s.managed=true;
-  record(s,'managed-run',cfg.provider+' | '+cfg.scope.join(', '));
+  record(s,'managed-run',cfg.provider+' | '+cfg.scope.join(', '),{reviewer:cfg.reviewProvider??cfg.provider});
   store.save(s);
   try{
     for(let i=0;i<cfg.maxSteps;i++){
@@ -107,6 +115,7 @@ export async function managed(store,s,cfg){
         s.stage='confirm';store.save(s);
         throw new Stop('Review the plan with loopsail next and approve it first.');
       }
+      checkBaseline(store.root,s);
       const hash=fingerprint(store.root);
       guard(s,hash);
       console.log((i+1)+'/'+cfg.maxSteps+' | '+stage+' | '+cfg.provider);
@@ -117,6 +126,7 @@ export async function managed(store,s,cfg){
         ensure(!inventory(store.root).issues.length,'Context held for potential secrets.');
         const runs=await confinedChecks(store.root,s.checks,cfg.timeout);
         ensure(hash===fingerprint(store.root),'Source changed during checks.');
+        checkBaseline(store.root,s);
         checked(s,runs,hash);
         if(s.feedback)console.log(s.feedback.message);
       }else{

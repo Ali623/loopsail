@@ -1,3 +1,5 @@
+import {randomUUID} from 'node:crypto';
+import {Store} from './store.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {atomic,digest,ensure,exists,fingerprint} from './util.mjs';
@@ -7,12 +9,13 @@ const skip=new Set(['.git','.hg','.svn','.loopsail','.loopsail-kit','.edai','nod
 const hidden=/(^\.|^(?:env|keyfile|private|service[-_]?account|secret|credentials?)(?:[-_.]|$)|^(?:id_rsa|id_ed25519|credentials|secrets?|auth|tokens?)(?:\.|$)|\.(?:key|pem|p12|pfx|crt|kdbx|sqlite3?|db|log|pyc)$)/i;
 export const secret=/-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----|(?:password|token|secret|api[_-]?key)["']?\s*[:=]\s*["'][^"'$\s]{8,}["']|\b(?:ghp_|github_pat_|sk-live-|sk-proj-)[a-zA-Z0-9_-]{12,}/i;
 const protectedFile=/^(?:AGENTS|CLAUDE|GEMINI|LoopSail|CONVENTIONS)\.md$/i;
-export function inventory(root,withText=false){
+export function inventory(root,withText=false,scopes=[]){
   const files=[],omitted=[],issues=[];
   let bytes=0;
   function walk(dir){
     for(const entry of fs.readdirSync(dir,{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name))){
       const n=entry.name,full=path.join(dir,n),key=path.relative(root,full).split(path.sep).join('/');
+      if(scopes.length && !scopes.some(s=>s===key || key.startsWith(s+'/') || s.startsWith(key+'/')))continue;
       if(skip.has(n)||hidden.test(n)||entry.isSymbolicLink()){
         omitted.push({path:key,reason:'private, generated or linked'});continue;
       }
@@ -32,7 +35,7 @@ export function inventory(root,withText=false){
     }
   }
   walk(root);
-  return {files,omitted,issues,bytes,revision:fingerprint(root)};
+  return {files,omitted,issues,bytes,revision:scopes.length ? null : fingerprint(root)};
 }
 function output(root,key){
   ensure(typeof key==='string' && key.length<=300 && !path.isAbsolute(key),'Invalid proposal path.');
@@ -71,17 +74,24 @@ export function recover(root,rollback=false){
   const key=rollback?'checkpoint.json':'transaction.json', data=read(root,key);
   ensure(data?.active,'No active '+key);
   ensure(!rollback||!read(root,'transaction.json')?.active,'Recover interrupted work first.');
+  // A crash after the atomic state rename must keep the committed files.
+  const committed=!rollback && data.commitId && new Store(root).load().appliedTransaction===data.commitId;
   for(const row of data.rows){
     const h=current(output(root,row.path))?.hash??null;
-    ensure(h===row.after.hash||(!rollback&&h===(row.before?.hash??null)),'Local edits detected. Preserve '+row.path+' before recovery.');
+    ensure(h===row.after.hash||(!rollback&&!committed&&h===(row.before?.hash??null)),'Local edits detected. Preserve '+row.path+' before recovery.');
   }
-  if(rollback)save(root,'transaction.json',data);
+  if(committed){
+    save(root,'checkpoint.json',data);
+    save(root,'transaction.json',{active:false});
+    return [];
+  }
+  if(rollback)save(root,'transaction.json',{...data,commitId:null});
   for(const row of [...data.rows].reverse())write(root,row,true);
   save(root,'transaction.json',{active:false});
   save(root,'checkpoint.json',{active:false});
   return data.rows.map(r=>r.path);
 }
-export function applyFiles(root,proposal,scope,revision,preview=false){
+export function applyFiles(root,proposal,scope,revision,preview=false,commit=null){
   ensure(!read(root,'transaction.json')?.active,'Use loopsail recover first.');
   ensure(Array.isArray(scope)&&scope.length,'Declare allowed files or folders with --scope.');
   ensure(revision===fingerprint(root),'Stale project revision. Refresh context.');
@@ -104,10 +114,11 @@ export function applyFiles(root,proposal,scope,revision,preview=false){
   for(const a of rows)for(const b of rows)ensure(!a.path.startsWith(b.path+'/'),'File and folder overlap.');
   const paths=rows.map(r=>r.path);
   if(preview)return paths;
-  const tx={active:true,revision,rows};
+  const tx={active:true,revision,rows,commitId:commit ? randomUUID() : null};
   save(root,'transaction.json',tx);
   try{
     for(const row of rows)write(root,row);
+    if(commit)commit(paths,tx.commitId);
     save(root,'checkpoint.json',tx);
     save(root,'transaction.json',{active:false});
   }catch(error){recover(root);throw error;}

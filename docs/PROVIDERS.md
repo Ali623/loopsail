@@ -60,7 +60,7 @@ loopsail run --scope converter.mjs --scope checks.mjs
 loopsail dashboard
 ```
 
-Replace claude with codex to use Codex. The configured provider supplies all model roles. Each invocation gets its own process. During a task, QA, security and final review have separate read-only turns. A failure goes back to the same task. The engine executes tests independently. Roles are sequential. The questionnaire can produce the plan locally. For model-led planning start with `loopsail init "Goal" --pause-plan --check "node checks.mjs"`, run the managed command to reach confirmation, inspect, approve and repeat the same command.
+Replace claude with codex to use Codex. The configured provider supplies all roles by default. To send only the final review to a different supported native provider, add `--reviewer codex` or `--reviewer claude` to `loopsail run`. This shares the supplied source and workflow context with that provider. Repeat the same choice on every resume in this cycle. QA and security stay with the primary provider. Each invocation gets its own process. During a task, QA, security and final review have separate read-only turns. A failure goes back to the same task. The engine executes tests independently. Roles are sequential. The questionnaire can produce the plan locally. For model-led planning start with `loopsail init "Goal" --pause-plan --check "node checks.mjs"`, run the managed command to reach confirmation, inspect, approve and repeat the same command.
 
 ### Try the real isolation path without an AI account
 

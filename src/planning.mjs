@@ -15,7 +15,7 @@ const planningSteps = [
   'For brief, ask one focused question at a time about users, workflows, constraints, data ownership and success. Resolve important ambiguities. Skip questions already answered.',
   'Write a concise PRD covering the problem, users, scope, exclusions, constraints and assumptions. Include measurable normal and failure cases in criteria. Preserve an existing goal exactly.',
   'For plan, use the saved PRD and revision feedback. Verify any proposed stack change with the user. If the example includes requirements, correct the PRD and criteria as needed. Explain stack choices and trade-offs, components, contracts, storage, permissions, failure handling and test strategy. Describe user journeys, screens, empty/error states and accessibility, or the CLI/API experience.',
-  'Group specific user stories by epic. Put them in implementation order, since each depends on its predecessor. Give each a distinct outcome and observable acceptance tests. Choose each role yourself. Keep small requests small. Never repeat the goal as a generic task.',
+  'Group specific user stories by epic. Put them in implementation order, with prerequisites first. Optional depends lists earlier task IDs such as T1. Use [] for independent work. Omit for sequential defaults. Give each a distinct outcome and observable acceptance tests. Choose each role yourself. Keep small requests small. Never repeat the goal as a generic task.',
 ];
 
 const submitSteps = [
@@ -40,7 +40,7 @@ const continuation = [
   'Before implementation read loopsail assistant status for Git guidance and confirm a feature branch with the user in this project folder. If there is no Git repository, offer Git setup or direct work here. Never implement in a temporary copy.',
   'Build or fix: implement only the current story and its tests here. Inspect actual edits, then run loopsail done "specific summary of changes and tests" yourself. Never use bare done or invent completed work.',
   'Check and final: run loopsail check with trusted configured checks. A failed check can exit 1 and advance to fix. Read the updated stage before deciding how to continue. If none are set, ask the user to authorize the exact test command here before using loopsail check --check "command". Never replace or weaken existing checks. Only use --manual for actual user-supplied observations when no checks exist.',
-  'Review: inspect the diff, tests and acceptance criteria without editing. Run loopsail fix "specific gap" for problems or loopsail done "review evidence" for a supported pass. Identify self-review honestly. Ask for human evidence where necessary.',
+  'Review: inspect the diff, tests and acceptance criteria without editing. Run loopsail fix "specific gap" for problems or loopsail done "review evidence" for a supported pass. Link demonstrated brief criteria with repeated --criterion "1@2 observation" where 1 is the criterion and 2 is the passing test command number. Identify self-review honestly. Ask for human evidence where necessary.',
   'In guided mode perform one requested action only. After each action including failures run loopsail assistant status and show the recommended command and alternatives exactly as rendered. Wait for another user command. Never skip checks.',
   'Only when the user explicitly requests story or auto, confirm the configured test commands are trusted and run loopsail assistant MODE --json. If unavailable, explain the prerequisite and stop. Never run the legacy loopsail auto driver. Keep window.from as F. Before every step, including after a repair, run loopsail assistant MODE --from F --json. Stop if unavailable, window.stopped, blocked, stale or on unexpected errors. Otherwise perform just the recommended action with the supplied revision. Stop story at the first acceptance and auto after final checks. Show the dashboard and wait. Never restart a budget without explicit user authorization.',
   'On verify at ready: run loopsail verify and loopsail report, summarize results and outstanding risks, then stop. Do not commit, push, merge, publish or deploy without separate user authorization.'
@@ -97,15 +97,15 @@ function receive(s, data) {
     const ux=string(data.ux,'User experience',1600);
     ensure(Array.isArray(data.stories) && data.stories.length>0 && data.stories.length<=50,'Provide 1 to 50 stories.');
     const stories=data.stories.map(story=>{
-      fields(story,['epic','title','acceptance','role']);
+      fields(story,['epic','title','acceptance','role','depends']);
       const epic=string(story.epic,'Epic',120);
       const title=string(story.title,'Story',370);
       ensure(taskRoles.includes(story.role),'Choose a listed story role.');
-      return {epic,title,acceptance:string(story.acceptance,'Story acceptance',2000),role:story.role};
+      return {epic,title,depends:story.depends,acceptance:string(story.acceptance,'Story acceptance',2000),role:story.role};
     });
     ensure(new Set(stories.map(s=>(s.epic+' / '+s.title).toLowerCase())).size===stories.length,
       'Give each story a distinct title within its epic.');
-    const tasks=stories.map(({epic,title,acceptance,role})=>({title:epic+' / '+title,acceptance,role}));
+    const tasks=stories.map(({epic,title,acceptance,role,depends})=>({depends,title:epic+' / '+title,acceptance,role}));
     s.stack=stack;
     result(s,{design:'Architecture\n'+architecture+'\n\nUser experience\n'+ux,tasks},'assistant');
     s.planDetails={architecture,ux,stories:stories.map((story,i)=>({
@@ -121,7 +121,7 @@ export async function planning(store, file) {
     const s=store.present()?store.load():null;
     const available=!s || (!s.blocker && !s.managed && ['brief','plan'].includes(s.stage));
     return {stage:s?.stage ?? 'brief', goal:s?.goal, stack:s?.stack, brief:s?.brief,
-      previous:s?.planDetails ?? s?.design, feedback:s?.feedback, notes:s?.notes, blocker:s?.blocker,
+      previous:s?.planDetails ?? s?.design, feedback:s?.feedback, decisions:s?.decisions, notes:s?.notes, blocker:s?.blocker,
       example:available?planningExample(s):null,
       limits:{summary:5000,criteria:30,criterion:1200,stack:500,architecture:3300,ux:1600,stories:50,epic:120,title:370,acceptance:2000},
       roles:taskRoles,
