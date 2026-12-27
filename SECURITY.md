@@ -13,6 +13,12 @@ Use trusted working copies and keep a backup. This is a developer preview. Do no
 - Never grant an assistant write scope over protected data, tests you need as independent evidence, or release credentials. Passing a command checks its exit status. It cannot confirm test completeness. Use branch protection, dependency review, independently maintained tests and human review before deployment.
 - Staging creates local snapshots. Deployments to public hosts, registry publishing and external communications require separate operator action. The teaching applications are local demos only.
 
+## Focused context
+
+The optional `.loopsail-kit/context-index.json` contains file names, metadata, hashes and local import hints. Keep it private. Metadata reuse can miss changes on some filesystems. Use `--refresh` when in doubt. Full verification and proposal revisions ignore this index.
+
+The `--source --json` options print selected source code to stdout. Relative imports can select files outside the requested directory within the same project. Review the file list and remove sensitive data before sharing. Scope selection grants no write permission.
+
 ## Evidence and external tools
 
 Whole-file proposals reject paths under the top-level `independent-tests/` directory. This protection applies to proposals even when the selected scope includes that directory. Editors, trusted drivers and host check commands can still change files. The baseline detects changes to independent tests at check boundaries. A local operator can approve a new baseline. A test summary is a claim by the running program. Retaining the same command across tasks does not freeze its underlying test code.

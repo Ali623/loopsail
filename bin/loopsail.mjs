@@ -38,6 +38,7 @@ const help = `LoopSail | A workflow for building software in any language
   loopsail protect              Inspect independent test changes before approval
   loopsail gate [-]              Inspect evidence and findings, optionally from stdin
   loopsail restore-stage NAME    Preview previous local snapshot. --yes selects it
+  loopsail context --scope PATH   List nearby dependencies. --yes saves a private index
   loopsail context --json         Source inventory, exclusions and fingerprints
   loopsail dashboard              Write a private HTML snapshot
   loopsail deploy frontend        Preview a local staging copy. --yes writes it
@@ -74,6 +75,9 @@ Options
   --mode story|auto --from N   Guard an assistant step from starting revision N
   --manual "evidence"         Guided verification only, if no commands are configured
   --agent NAME                Install claude, codex, gemini, opencode, aider, copilot, generic, manual
+  --max-bytes N                Focused source budget, up to 393216 bytes
+  --source --json              Include selected source in focused context
+  --refresh                    Rebuild focused context without cached hints
   --scope PATH                Repeated exact file or folder for managed writes
   --reviewer NAME              Explicit final reviewer for managed run
   --review-driver "cmd"       Use another JSON driver for review
@@ -88,7 +92,7 @@ Exit 0 = success, 1 = blocked or failed check, 2 = invalid input or setup.`;
 
 const str = { type: 'string' }, flag = { type: 'boolean' }, many = { type: 'string', multiple: true };
 const options = {
-  from:str,revision:str,questionnaire:flag,team:str,kind:str,type:str,mode:str,repos:str,architecture:str,theme:str,data:str,login:str,
+  source:flag,refresh:flag,'max-bytes':str,from:str,revision:str,questionnaire:flag,team:str,kind:str,type:str,mode:str,repos:str,architecture:str,theme:str,data:str,login:str,
   hosting:str,review:str,ops:str,features:str,budget:str,scope:many,id:str,owner:str,path:str,
   contract:str,worker:str,yes:flag,apply:flag,'dry-run':flag,
   project: { ...str, short: 'C' }, help: { ...flag, short: 'h' }, version: flag,

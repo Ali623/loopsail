@@ -1,3 +1,4 @@
+import {focus} from './focus.mjs';
 import {protect,checkBaseline} from './protection.mjs';
 import {inspectGate} from './verification.mjs';
 import {changes} from './changes.mjs';
@@ -23,7 +24,7 @@ import {record,reopen} from './workflow.mjs';
 export const routes={
  install:['agent','yes','dry-run'],configure:['agent','yes','dry-run'],uninstall:['yes','dry-run'],doctor:['json'],
  planning:[],start:['questionnaire','team','kind','type','mode','repos','architecture','theme','data','login','hosting','review','ops','features','budget','stack','check'],
- preview:[],decision:[],protect:['yes','revision'],gate:[],changes:['scope','yes'],context:['json'],clean:['json','apply','yes','check','timeout'],audit:['json'],rescue:['json','check','timeout'],dashboard:[],
+ preview:[],decision:[],protect:['yes','revision'],gate:[],changes:['scope','yes'],context:['json','scope','max-bytes','source','yes','refresh'],clean:['json','apply','yes','check','timeout'],audit:['json'],rescue:['json','check','timeout'],dashboard:[],
  create:[],benchmark:['json'],recover:['yes'],rollback:['yes'],apply:['scope','yes'],run:['agent','reviewer','worker','scope','check','max-fixes','max-steps','timeout'],
  monitor:[],team:['id','owner'],workspace:['path','id','contract'],deploy:['yes'],'restore-stage':['yes'],share:[],alert:[],plan:[],review:[],sync:[],unlock:['yes']
 };
@@ -67,6 +68,17 @@ export async function extended(root,cmd,value,extra,o){
   if(cmd==='workspace'||cmd==='sync')return out(workspace(root,cmd==='sync'?'status':value,o));
   if(cmd==='changes')return out(changes(root,o.scope,o.yes));
   if(cmd==='context'){
+    if(o.scope || o.source || o.yes || o.refresh || o['max-bytes']!==undefined){
+      ensure(!o.source || o.json,'Source output requires --scope PATH --source --json.');
+      const view=focus(root,o);
+      if(o.json)return out(view);
+      console.log('Focused context | '+view.bytes+' of '+view.limit+' bytes | '+view.files.length+' files');
+      for(const file of view.files)console.log(file.path+(file.via?' (from '+file.via+')':''));
+      console.log('Omitted by limits: '+view.omitted+' | Unresolved imports: '+view.unresolved+
+        ' | Excluded entries: '+view.excluded);
+      return console.log('Scanned: '+view.index.scanned+' | Reused: '+view.index.reused+
+        (view.index.saved?' | Index saved':''));
+    }
     const tree=inventory(root);
     if(o.json)return out(tree);
     return console.log(tree.files.length+' text files read · '+tree.bytes+' bytes · '+tree.omitted.length+' exclusions · '+tree.issues.length+' warnings\n'+tree.revision+'\n'+tree.files.map(f=>f.path).join('\n'));

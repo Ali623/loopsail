@@ -2,11 +2,16 @@ import {inventory} from './guard.mjs';
 import {read,save} from './project.mjs';
 import {ensure} from './util.mjs';
 
-export function changes(root, scopes=[], remember=false) {
-  ensure(!remember || !scopes.length,'Save a baseline without --scope.');
+export function normalizeScopes(scopes) {
   scopes=scopes.map(s=>s.replace(/\\/g,'/').replace(/\/$/,''));
   ensure(scopes.every(s=>s.split('/').every(part=>part && part!=='.' && part!=='..')),
     'Use a project-relative scope such as src or src/app.');
+  return scopes;
+}
+
+export function changes(root, scopes=[], remember=false) {
+  ensure(!remember || !scopes.length,'Save a baseline without --scope.');
+  scopes=normalizeScopes(scopes);
   const tree=inventory(root,false,scopes);
   const old=read(root,'index.json');
   const previous=new Map((old?.files ?? []).map(f=>[f.path,f.hash]));

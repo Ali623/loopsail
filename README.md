@@ -225,6 +225,7 @@ Run each command from a parent directory using a fresh destination. Walk through
 | `loopsail check` | Run project checks |
 | `loopsail verify` | Verify completed work |
 | `loopsail report` | Read the development history |
+| `loopsail context --scope src` | [List selected files and local imports](docs/WORKFLOW.md#focused-context-for-a-handoff) within a byte budget |
 | `loopsail changes --yes` | Save a baseline for later comparisons with `loopsail changes` |
 | `loopsail dashboard` | Generate a local HTML dashboard |
 | `loopsail rescue` | Inspect an existing codebase |

@@ -228,6 +228,23 @@ Pipe one JSON document to `loopsail gate -`. Use the current revision from `loop
 
 Use `review` for advice and `block` to fail the gate. Supply at most 500 findings with a nonblank message of up to 500 characters each. The input limit is 524,288 JavaScript string units. Results apply only to this invocation. Extensions can only add findings. A malformed or stale report fails with exit 2. LoopSail never executes report content.
 
+### Focused context for a handoff
+
+For a project with an entry point at `src/main.mjs`, start with a file list. Add `--yes` to save the private index for later lookups. Inspect the selection before including code.
+
+```sh
+loopsail context --scope src/main.mjs --yes
+loopsail context --scope src/main.mjs --max-bytes 65536 --source --json
+```
+
+Repeat `--scope` to include another file or directory. Requested roots come first, followed by local imports in breadth-first order. The `via` field identifies the first importing file. Whole files must fit the remaining UTF-8 byte budget. The default is 96 KiB and the maximum is 384 KiB, with up to 200 files. JSON metadata and escaping add overhead. Narrow the scope or request an omitted file separately if it fits.
+
+The index checks directory entries and file metadata on each invocation. It reuses hashes and dependency hints for unchanged eligible files. `--refresh --yes` rebuilds and saves the index. Source output rereads selected files and validates their hashes. A scope limits the selection, not the initial project scan. Imported files can fall outside the starting directory.
+
+Import hints cover relative JavaScript and TypeScript module paths, quoted C/C++ includes and simple relative Python imports. They are approximate. Comments can produce false matches. Aliases, packages and computed paths may be missed. Each file contributes up to 128 distinct hints. Inspect `omitted` for files skipped by limits, `unresolved` for unmatched hints and `excluded` for entries skipped during traversal. A skipped file's own dependencies are not expanded.
+
+Focused output has a null revision. Use `loopsail context --json` without a scope for proposals and external findings. Managed execution still requires the full eligible project to fit its input limit.
+
 ### Change tracking and local recovery
 
 Run `loopsail changes --yes` to save a private baseline of paths and hashes. Use `loopsail changes --scope src` to list differences. Scoped comparisons skip unrelated subtrees and return a null revision because they cannot certify the entire tree. Use an unscoped inventory when submitting proposals. A disappeared path may have become excluded. The baseline does not change the managed input limit.
