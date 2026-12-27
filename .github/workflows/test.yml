@@ -64,6 +64,8 @@ jobs:
         run: node bin/loopsail.mjs demo py-sample --lang python
       - if: runner.os == 'Linux'
         run: node bin/loopsail.mjs demo c-sample --lang c
+      - if: runner.os == 'Linux'
+        run: node bin/loopsail.mjs -C c-sample verify
   browser:
     runs-on: ubuntu-latest
     steps:

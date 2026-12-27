@@ -10,7 +10,7 @@ import { auto } from './runner.mjs';
 export const examples = {
   js: { stack: 'JavaScript', checks: [['node', 'test.mjs']] },
   python: { stack: 'Python', checks: [[process.platform === 'win32' ? 'python' : 'python3', '-B', 'test_slug.py']] },
-  c: { stack: 'C', checks: [['cc','-std=c11','-Wall','-Werror','test.c','-o','slug-test'], ['./slug-test']] },
+  c: { stack: 'C', checks: [['cc','-std=c11','-Wall','-Werror','test.c','-o','build/slug-test'], ['./build/slug-test']] },
 };
 
 export async function demo(target, language, log) {
@@ -18,6 +18,8 @@ export async function demo(target, language, log) {
   ensure(!exists(target) || (fs.lstatSync(target).isDirectory() && !fs.readdirSync(target).length),
     'Choose a new or empty demo folder.');
   fs.mkdirSync(target, { recursive: true });
+  // Keep the compiled test outside the source fingerprint across repairs.
+  if (language === 'c') fs.mkdirSync(path.join(target, 'build'));
   const spec = examples[language];
   const store = new Store(target);
   const state = create('Create a URL slug helper and document it.', spec.stack, spec.checks);
