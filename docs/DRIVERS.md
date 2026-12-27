@@ -51,7 +51,7 @@ Preview with `loopsail apply ../reply.json --scope src/greeting.js`. Review the 
 
 ## Managed worker protocol
 
-Read [the managed walkthrough](PROVIDERS.md). A managed JavaScript worker receives one JSON document on stdin and writes one JSON reply to stdout. Fields include role, instruction, format, project, scope, revision and source. Each source record contains a path, hash, byte size and full content. The input describes one step. The worker must not advance the workflow or invoke the coordinator. Network use and provider costs are your responsibility.
+Read [the managed walkthrough](PROVIDERS.md). A managed JavaScript worker receives one JSON document on stdin and writes one JSON reply to stdout. Fields include role, instruction, format, project, scope, revision and source. Each source record contains a path, hash, byte size and full content. The `coverage` object reports the source roots, selected and eligible counts, exclusions, source bytes and unresolved imports. If `coverage.partial` is true, the supplied files are a subset. Return a blocked question for missing inputs. Check results include `workspace` counts and the source revision used for the verification copy. The input describes one step. The worker must not advance the workflow or invoke the coordinator. Network use and provider costs are your responsibility.
 
 | Stage | Required JSON |
 |---|---|

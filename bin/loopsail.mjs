@@ -75,6 +75,7 @@ Options
   --mode story|auto --from N   Guard an assistant step from starting revision N
   --manual "evidence"         Guided verification only, if no commands are configured
   --agent NAME                Install claude, codex, gemini, opencode, aider, copilot, generic, manual
+  --focus PATH                Managed source roots, repeatable. Keep --scope for writes
   --max-bytes N                Focused source budget, up to 393216 bytes
   --source --json              Include selected source in focused context
   --refresh                    Rebuild focused context without cached hints
@@ -92,7 +93,7 @@ Exit 0 = success, 1 = blocked or failed check, 2 = invalid input or setup.`;
 
 const str = { type: 'string' }, flag = { type: 'boolean' }, many = { type: 'string', multiple: true };
 const options = {
-  source:flag,refresh:flag,'max-bytes':str,from:str,revision:str,questionnaire:flag,team:str,kind:str,type:str,mode:str,repos:str,architecture:str,theme:str,data:str,login:str,
+  focus:many,source:flag,refresh:flag,'max-bytes':str,from:str,revision:str,questionnaire:flag,team:str,kind:str,type:str,mode:str,repos:str,architecture:str,theme:str,data:str,login:str,
   hosting:str,review:str,ops:str,features:str,budget:str,scope:many,id:str,owner:str,path:str,
   contract:str,worker:str,yes:flag,apply:flag,'dry-run':flag,
   project: { ...str, short: 'C' }, help: { ...flag, short: 'h' }, version: flag,

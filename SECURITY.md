@@ -17,7 +17,7 @@ Use trusted working copies and keep a backup. This is a developer preview. Do no
 
 The optional `.loopsail-kit/context-index.json` contains file names, metadata, hashes and local import hints. Keep it private. Metadata reuse can miss changes on some filesystems. Use `--refresh` when in doubt. Full verification and proposal revisions ignore this index.
 
-The `--source --json` options print selected source code to stdout. Relative imports can select files outside the requested directory within the same project. Review the file list and remove sensitive data before sharing. Scope selection grants no write permission.
+The `--source --json` options print selected source code to stdout. Relative imports can select files outside the requested directory within the same project. Review the file list and remove sensitive data before sharing. For managed runs, `--focus` selects source roots and resolved imports. Workflow notes, goals and check output can also contain information from outside that selection. Inspect them before sharing. Only `run --scope` authorizes proposal paths. Checks use every eligible file in a temporary workspace outside the project.
 
 ## Evidence and external tools
 

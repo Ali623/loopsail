@@ -243,7 +243,7 @@ The index checks directory entries and file metadata on each invocation. It reus
 
 Import hints cover relative JavaScript and TypeScript module paths, quoted C/C++ includes and simple relative Python imports. They are approximate. Comments can produce false matches. Aliases, packages and computed paths may be missed. Each file contributes up to 128 distinct hints. Inspect `omitted` for files skipped by limits, `unresolved` for unmatched hints and `excluded` for entries skipped during traversal. A skipped file's own dependencies are not expanded.
 
-Focused output has a null revision. Use `loopsail context --json` without a scope for proposals and external findings. Managed execution still requires the full eligible project to fit its input limit.
+Focused output has a null revision. Use `loopsail context --json` without a scope for proposals and external findings. Use [managed focus](PROVIDERS.md#focus-a-managed-run-on-one-component) for larger projects. The runner builds a fresh selection and verifies against all eligible inputs.
 
 ### Change tracking and local recovery
 

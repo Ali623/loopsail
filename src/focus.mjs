@@ -6,6 +6,7 @@ import {count,ensure} from './util.mjs';
 
 const cacheName = 'context-index.json';
 const version = 1;
+export const focusLimits = Object.freeze({bytes:384*1024, defaultBytes:96*1024, files:200});
 
 function loadIndex(root) {
   let index;
@@ -26,7 +27,7 @@ function loadIndex(root) {
   return rows;
 }
 
-function describe(entry, source) {
+export function describe(entry, source) {
   return {path:entry.path,stamp:entry.stamp,bytes:source.bytes,hash:source.hash,
     refs:references(entry.path,source.text)};
 }
@@ -35,7 +36,7 @@ function describe(entry, source) {
 export function focus(root, options) {
   const scopes = normalizeScopes(options.scope ?? []);
   ensure(scopes.length,'Provide at least one --scope for focused context.');
-  const limit = count(options['max-bytes'] ?? 98304,'max-bytes',1,384*1024);
+  const limit = count(options['max-bytes'] ?? focusLimits.defaultBytes,'max-bytes',1,focusLimits.bytes);
   const previous = options.refresh ? new Map() : loadIndex(root);
   const rows = new Map(), entries = new Map();
   let reused = 0, scanned = 0, excluded = 0;
@@ -54,6 +55,14 @@ export function focus(root, options) {
     entries.set(entry.path,entry);
   }
 
+  const selection = selectContext(rows,entries,scopes,limit,options.source);
+  if (options.yes) save(root,cacheName,{version,rows:[...rows.values()]});
+  return {revision:null,scopes,limit,...selection,excluded,
+    index:{scanned,reused,saved:Boolean(options.yes)}};
+}
+
+// Managed callers provide a fresh index. Handoff previews may reuse metadata.
+export function selectContext(rows,entries,scopes,limit,includeSource) {
   const queue = [], seen = new Set(), files = [];
   function enqueue(key, via) {
     if (seen.has(key)) return;
@@ -72,9 +81,9 @@ export function focus(root, options) {
   for (let cursor=0; cursor<queue.length; cursor++) {
     const {key,via} = queue[cursor];
     let row = rows.get(key);
-    if (row.bytes > limit-bytes || files.length >= 200) { omitted++; continue; }
+    if (row.bytes > limit-bytes || files.length >= focusLimits.files) { omitted++; continue; }
     let content;
-    if (options.source) {
+    if (includeSource) {
       // Neither paths nor the import graph in the cache can authorize a content read.
       const source = readSource(entries.get(key));
       ensure(!source.reason && source.hash === row.hash && source.bytes === row.bytes,
@@ -90,7 +99,5 @@ export function focus(root, options) {
       else unresolved++;
     }
   }
-  if (options.yes) save(root,cacheName,{version,rows:[...rows.values()]});
-  return {revision:null,scopes,limit,bytes,files,omitted,unresolved,excluded,
-    index:{scanned,reused,saved:Boolean(options.yes)}};
+  return {bytes,files,omitted,unresolved};
 }

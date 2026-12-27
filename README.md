@@ -204,7 +204,7 @@ The CLI is written in JavaScript, but your project can use its own language and 
 Install and authenticate your assistant separately. For an existing installation, run `loopsail configure` to refresh unmodified files. See [assistant setup](docs/PROVIDERS.md) if the skill is unavailable. Use `loopsail start --questionnaire` for offline planning in a fresh project.
 
 > [!IMPORTANT]
-> Managed execution currently requires Linux, Bubblewrap and a compatible small project. It checks full-file proposals against authorized paths and file hashes before writing. Live provider integration still needs field testing. See [provider setup and limits](docs/PROVIDERS.md) before enabling it.
+> Managed execution currently requires Linux and Bubblewrap. For larger projects, [focus worker input on a component](docs/PROVIDERS.md#focus-a-managed-run-on-one-component) while retaining checks across eligible files. It checks full-file proposals against authorized paths and file hashes before writing. Live provider integration still needs field testing. See [provider setup and limits](docs/PROVIDERS.md) before enabling it.
 
 ## A few things to try
 

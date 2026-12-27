@@ -25,7 +25,7 @@ export const routes={
  install:['agent','yes','dry-run'],configure:['agent','yes','dry-run'],uninstall:['yes','dry-run'],doctor:['json'],
  planning:[],start:['questionnaire','team','kind','type','mode','repos','architecture','theme','data','login','hosting','review','ops','features','budget','stack','check'],
  preview:[],decision:[],protect:['yes','revision'],gate:[],changes:['scope','yes'],context:['json','scope','max-bytes','source','yes','refresh'],clean:['json','apply','yes','check','timeout'],audit:['json'],rescue:['json','check','timeout'],dashboard:[],
- create:[],benchmark:['json'],recover:['yes'],rollback:['yes'],apply:['scope','yes'],run:['agent','reviewer','worker','scope','check','max-fixes','max-steps','timeout'],
+ create:[],benchmark:['json'],recover:['yes'],rollback:['yes'],apply:['scope','yes'],run:['focus','max-bytes','agent','reviewer','worker','scope','check','max-fixes','max-steps','timeout'],
  monitor:[],team:['id','owner'],workspace:['path','id','contract'],deploy:['yes'],'restore-stage':['yes'],share:[],alert:[],plan:[],review:[],sync:[],unlock:['yes']
 };
 const guidedOptions=['revision','mode','from'];
@@ -170,6 +170,7 @@ export async function extended(root,cmd,value,extra,o){
     });
   }
   if(cmd==='run'){
+    ensure(o.focus || o['max-bytes']===undefined,'Use --max-bytes with --focus PATH.');
     const chosen=read(root,'install.json',{}).provider;
     ensure(!chosen||!o.agent||chosen===o.agent,'Use loopsail configure to change provider.');
     ensure(!o.worker||!chosen||['manual','generic'].includes(chosen),'Use configure to select generic for a custom worker.');
@@ -188,6 +189,7 @@ export async function extended(root,cmd,value,extra,o){
       console.log(branchGuide(store.root,{cycle:s.cycle}));
       console.log('Approved files are written here. Managed checks run in an isolated copy.');
       await managed(store,s,{
+        focus:o.focus, maxBytes:o['max-bytes'],
         provider, reviewer, reviewProvider:o.reviewer, scope:o.scope||[], worker, timeout,
         maxSteps:max(o,'max-steps',40,1,500), maxFixes:max(o,'max-fixes',3,0,30)
       });
