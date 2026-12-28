@@ -1,3 +1,4 @@
+import {requireKnown,beforeWork} from './policy.mjs';
 import {baseline,comparisonReport} from './baseline.mjs';
 import {overview} from './inspection.mjs';
 import {hostSwitch,requireHost} from './execution.mjs';
@@ -26,18 +27,19 @@ import {record,reopen} from './workflow.mjs';
 
 export const routes={
  install:['agent','yes','dry-run'],configure:['agent','yes','dry-run'],uninstall:['yes','dry-run'],doctor:['json'],
- baseline:['check','manual','scope','revision','yes','managed','timeout'],execution:['yes','revision'],planning:[],start:['questionnaire','team','kind','type','mode','repos','architecture','theme','data','login','hosting','review','ops','features','budget','stack','check'],
+ baseline:['check','manual','scope','revision','yes','managed','timeout'],execution:['yes','revision'],planning:['workflow'],start:['workflow','questionnaire','team','kind','type','mode','repos','architecture','theme','data','login','hosting','review','ops','features','budget','stack','check'],
  preview:[],decision:[],protect:['yes','revision'],gate:['strict'],changes:['scope','yes'],context:['json','scope','max-bytes','source','yes','refresh'],clean:['json','apply','yes','check','timeout'],audit:['json'],rescue:['json','check','timeout','scope'],dashboard:[],
  create:[],benchmark:['json'],recover:['yes'],rollback:['yes'],apply:['scope','yes'],run:['focus','max-bytes','agent','reviewer','worker','scope','check','max-fixes','max-steps','timeout'],
  monitor:[],team:['id','owner'],workspace:['path','id','contract'],deploy:['yes'],'restore-stage':['yes'],share:[],alert:[],plan:[],review:[],sync:[],unlock:['yes']
 };
 const guidedOptions=['revision','mode','from'];
 export const allowed = { ...routes,
-  init: ['existing','stack','check','auto','pause-plan','agent','driver','reviewer','review-driver','max-steps','max-fixes','timeout'],
+  init: ['workflow','existing','stack','check','auto','pause-plan','agent','driver','reviewer','review-driver','max-steps','max-fixes','timeout'],
   auto: ['agent','driver','reviewer','review-driver','max-steps','max-fixes','timeout','check'],
-  new: ['pause-plan'], done: ['criterion','task',...guidedOptions], check: ['check','manual','timeout',...guidedOptions], verify: ['timeout','revision'],
+  reproduce:['revision','manual','case','check-number','baseline','timeout'],
+  new: ['workflow','pause-plan'], done: ['map','boundary','criterion','task',...guidedOptions], check: ['check','manual','timeout',...guidedOptions], verify: ['timeout','revision'],
   assistant: ['json','from'], demo: ['lang'], next: ['json'], handoff: ['json'], status: ['json'], report: ['json','compare','summary','public-goal'], detect: ['json'],
-  prompt: [], instructions: [], connect: [], note: [], answer: ['revision'], approve: ['revision'], revise: ['revision'], reopen: ['revision','task','yes'], fix: guidedOptions, submit: [],
+  prompt: [], instructions: [], connect: [], note: [], answer: ['revision'], approve: ['revision','criterion','steps','expected','observed','scope'], revise: ['revision'], reopen: ['revision','task','yes'], fix: guidedOptions, submit: [],
 };
 
 const out=obj=>console.log(JSON.stringify(obj,null,2));
@@ -89,7 +91,12 @@ export async function extended(root,cmd,value,extra,o){
   if(['clean','audit','rescue'].includes(cmd)){
     if(o.apply || (cmd==='rescue' && o.check)) {
       const project=new Store(root);
-      if(project.present())requireHost(project.load());
+      if(project.present()) {
+        const state=project.load();
+        requireKnown(state);
+        if(o.apply && state.policy)beforeWork(state);
+        requireHost(state);
+      }
     }
     if(o.apply){
       ensure(o.yes&&o.check?.length,'Review clean first. To apply whitespace changes provide --yes and --check "trusted command".');
@@ -129,7 +136,7 @@ export async function extended(root,cmd,value,extra,o){
     return store.write(s=>out(hostSwitch(store,s,o)));
   }
   if(cmd==='protect')return store.write(s=>out(protect(store,s,o)));
-  if(cmd==='planning') return out(await planning(store,value));
+  if(cmd==='planning') return out(await planning(store,value,o.workflow));
   if(cmd==='unlock'){
     const st=fs.lstatSync(store.lock);
     ensure(st.isFile()&&o.yes,'Confirm removal of a stale local lock with --yes.');
@@ -192,9 +199,10 @@ export async function extended(root,cmd,value,extra,o){
     ensure(!chosen||!o.agent||chosen===o.agent,'Use loopsail configure to change provider.');
     ensure(!o.worker||!chosen||['manual','generic'].includes(chosen),'Use configure to select generic for a custom worker.');
     const provider=o.worker?'local':o.agent||chosen;
-    const reviewer=o.reviewer ? managedWorker(o.reviewer) : null;
-    const worker=managedWorker(provider,o.worker?path.resolve(root,o.worker):null);
     return store.write(async s=>{
+      if(s.policy?.approved)beforeWork({...s,managed:true});
+      const reviewer=o.reviewer ? managedWorker(o.reviewer) : null;
+      const worker=managedWorker(provider,o.worker?path.resolve(root,o.worker):null);
       ensure(!s.arrival || s.baseline,'Preview loopsail baseline first.');
       ensure(!pendingPlan(s),'Finish assistant planning and approve first. See loopsail next.');
       if(o.check){

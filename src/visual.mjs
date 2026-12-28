@@ -26,7 +26,8 @@ export function dashboard(s,stale,report){
     '<section><h2>Next step</h2><p>'+escape(progress(s.stage))+'</p><code>'+escape(packet(s,stale).next)+'</code></section>'+
     '<p>'+escape(s.stack)+' · '+s.tasks.filter(t=>t.done).length+' of '+s.tasks.length+' tasks accepted · '+s.tasks.reduce((n,t)=>n+t.fixes,0)+' repairs</p>'+
     (s.blocker?'<b>Needs input · '+escape(s.blocker)+'</b>':'')+
-    s.tasks.map((t,i)=>'<section><article><strong>'+escape(t.title)+'</strong><em>'+(t.done?'Accepted':s.index===i?'Current':'Waiting')+'</em></article><p>'+escape(t.acceptance)+'</p><small>'+escape(t.review||t.work)+'</small></section>').join('')+
+    (s.policy?'<p>Workflow | '+escape(s.policy.kind)+' '+escape(s.policy.boundary??'')+'</p>':'')+
+    s.tasks.map((t,i)=>'<section><article><strong>'+escape(t.title)+(t.criteria?' | Criteria '+escape(t.criteria.join(', ')):'')+'</strong><em>'+(t.done?'Accepted':s.index===i?'Current':'Waiting')+'</em></article><p>'+escape(t.acceptance)+'</p><small>'+escape(t.review||t.work)+'</small></section>').join('')+
     (report?'<section><h2>Baseline comparison</h2><pre>'+escape((report.stale?'Source changed since checks. ':'')+comparisonText(report.comparison))+'</pre></section>':'')+
     '<section><h2>Requirements</h2><b>'+escape(evidence.readiness)+'</b><ul>'+
     evidence.issues.map(i=>'<li>'+escape(i.reason)+' <code>'+escape(i.action)+'</code></li>').join('')+

@@ -81,7 +81,8 @@ export async function runChecks(commands, runCommand, log) {
     const failure = reports.find(r => r.failure)?.failure ||
       (new Set(ids).size !== ids.length ? 'duplicate test case ID' : '');
     const passed = run.passed && !failure;
-    results.push({ command, argv:[...cmd], tests, passed,
+    const invalid=reports.some(r=>r.failure && r.failure!=='reported test failures') || new Set(ids).size!==ids.length;
+    results.push({ ...(invalid?{invalid:true}:{}), command, argv:[...cmd], tests, passed,
       reason:run.passed && failure ? failure : run.reason,
       durationMs:run.durationMs, output:passed ? '' : output });
     if (!passed) break;

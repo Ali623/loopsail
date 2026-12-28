@@ -65,7 +65,7 @@ export function inventory(root,withText=false,scopes=[]) {
   return {files,omitted,issues,bytes,revision:scopes.length ? null : fingerprint(root)};
 }
 
-function output(root,key){
+export function output(root,key){
   ensure(typeof key==='string' && key.length<=300 && !path.isAbsolute(key),'Invalid proposal path.');
   const parts=key.split('/');
   let dir=root;
@@ -141,9 +141,12 @@ export function applyFiles(root,proposal,scope,revision,preview=false,commit=nul
   ensure(rows.length,'No change proposed.');
   for(const a of rows)for(const b of rows)ensure(!a.path.startsWith(b.path+'/'),'File and folder overlap.');
   const paths=rows.map(r=>r.path);
-  if(preview)return paths;
   const project=new Store(root);
-  if(project.present())guardWork(root,project.load(),paths);
+  if(project.present()){
+    const state=project.load();
+    if(!preview || state.policy)guardWork(root,state,paths);
+  }
+  if(preview)return paths;
   const tx={active:true,revision,rows,commitId:commit ? randomUUID() : null};
   save(root,'transaction.json',tx);
   try{

@@ -8,7 +8,7 @@ export function outcome(commands, results, mode) {
     const run=results[index];
     const id=checkId(argv);
     if(!run || !run.argv || checkId(run.argv)!==id) return {id,status:'unrun'};
-    return {id,status:run.passed?'passed':'failed',reason:run.reason,durationMs:run.durationMs,tests:run.tests ?? []};
+    return {id,...(run.invalid?{invalid:true}:{}),status:run.passed?'passed':'failed',reason:run.reason,durationMs:run.durationMs,tests:run.tests ?? []};
   })};
 }
 

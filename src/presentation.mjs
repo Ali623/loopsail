@@ -5,6 +5,7 @@ export function dashboardText(info,s,branch) {
   if(info.window) lines.push('Mode  '+info.window.mode+'  |  '+(info.window.stopped??'Starting revision '+info.window.from));
   if(s) {
     lines.push(progress(s.stage),'Stage  '+s.stage+'  |  Revision '+info.revision);
+    if(info.workflow)lines.push('Workflow  '+info.workflow);
     const total=s.tasks.length;
     if(total) {
       const completed=s.tasks.filter(t=>t.done).length;

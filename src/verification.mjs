@@ -1,3 +1,4 @@
+import {beforeWork,proofIssue} from './policy.mjs';
 import {outcome,environment} from './comparison.mjs';
 import {requiresIsolation} from './execution.mjs';
 import {testManifest} from './manifests.mjs';
@@ -14,8 +15,10 @@ import {read} from './project.mjs';
 export async function verify(store, state, timeout, log) {
   const {root} = store;
   if (state.stage !== 'ready') throw new Stop('Work is still at '+state.stage+'. See loopsail next.');
+  beforeWork(state);
   guard(state, fingerprint(root));
   checkBaseline(root,state);
+  if (!state.checks.length && state.policy)throw new Stop('Manual workflow. Start a new cycle with trusted checks to collect automated evidence.');
   if (!state.checks.length)
     throw new Stop('Manual evidence only. Preview loopsail reopen --task T1 and add a trusted verification command with loopsail check --check.');
   const runs = requiresIsolation(state) ? await confinedChecks(root,state.checks,timeout)
@@ -32,6 +35,14 @@ export async function verify(store, state, timeout, log) {
   }
   guard(state,revision);
   if(state.baseline)state.latest={revision,...outcome(state.checks,runs,environment(state))};
+  const issue=proofIssue(state,runs,manifest);
+  if(issue) {
+    reopen(state,issue.reason);
+    state.policy.issue=issue;
+    record(state,'workflow-paused',issue.reason,{issue});
+    store.save(state);
+    throw new Stop(issue.reason+' '+issue.action);
+  }
   state.verification = {fingerprint:revision, results:runs, manual:null, manifest};
   record(state,'verified','Re-ran configured commands.',{results:runs});
   store.save(state);
@@ -59,5 +70,5 @@ export async function inspectGate(store,value,strict=false) {
     const result = gate(state,scan(root),strict);
     ensure(before === result.revision,'Files changed during inspection. Retry loopsail gate.');
     return value ? extendGate(result,report) : result;
-  });
+  },true);
 }

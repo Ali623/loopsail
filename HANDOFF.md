@@ -4,14 +4,24 @@ Read this with [engineering status](IMPLEMENTATION_PLAN.md) before resuming. Kee
 
 ## Current checkpoint
 
-[Milestone 2](EXISTING_PROJECTS_PLAN.md) was approved and implemented on `feat/existing-projects` from `9a0167b`. The owner requested a merge into `main`. See the [feature pull request and checks](https://github.com/Ali623/loopsail/pulls?q=is%3Apr+head%3Afeat%2Fexisting-projects) for the outcome.
+[Milestone 3](ENGINEERING_WORKFLOWS_PLAN.md) was approved and implemented locally on `feat/engineering-workflows` from `8c0f5cb`. See [the user guide](docs/WORKFLOW.md#engineering-workflows) and [the new CLI fixtures](tests/engineering.test.mjs). No remote merge yet.
+
+- Built the shared versioned policy and explicit plan approval first. Confirmed both duplicate-order paths and unknown-version handling against an offline installed archive before adding features and refactors.
+- Bug reproduction records one owner-requested result, keeps repair counts intact and protects the reviewed test manifest. Feature plans validate task assignments and require observations at the last contributing task. Refactors preserve passing cases by command and execution mode. Manual completion remains separate from automated release evidence.
+- Windows, Node 26.15.1 and npm 11.21.3 on 2026-12-28. The full suite passed 146 of 152 with zero failures. Five isolation tests and one symlink test skipped. Chromium passed the Ledger smoke test including mobile layout, account separation and dashboard history. Both workflow YAML files parsed locally.
+- Fresh offline package SHA-256 `ae788c7b097350aa6fc97df22d8f2dafb6c3d7c24af300917481a32ed83b0ac3`. All 72 archive entries matched the checkout. The packed reliability, existing-project and engineering tests passed 30 with two Linux skips. Manual install, JS demo, Ledger and both verify runs passed. Ledger correctly failed its checks-only release gate. Scripted benchmarks reached ready with two repairs and five checks each (Ledger 1900 ms, Queue 840 ms, Hours 851 ms). Recompute the digest before distribution.
+- Test evidence uses eligible file hashes. An unrelated change to an existing test file can also trigger a pause. Environment identity distinguishes host and managed execution. It does not attest to installed dependency versions. The new interactive prompts and live coding assistants still need hands-on validation.
+
+## Completed existing-project milestone
+
+[PR #13](https://github.com/Ali623/loopsail/pull/13) merged [Milestone 2](EXISTING_PROJECTS_PLAN.md) into main as `8c0f5cb`. All eight jobs passed on the [pull request](https://github.com/Ali623/loopsail/actions/runs/52284543909) and [merged commit](https://github.com/Ali623/loopsail/actions/runs/52285029841), including the Linux managed-baseline check.
 
 - The new wizard and read-only rescue overview inspect Git status, stack markers and test candidates. A selected scope adds imports, direct callers and related tests. Git results can be unknown. Submodules are excluded and renames appear as removal and addition.
 - Baselines preserve the initial inventory and the test snapshot separately. The owner previews and confirms the current revision, environment and commands. Starting failures, skipped work and manual evidence remain distinct. The independent file baseline is unchanged.
 - Plan approval checks for drift. Proposal writes over prior dirty files require explicit path approval. Direct editors and trusted commands can still affect the working tree.
 - The CLI and dashboard report case changes, command results, coverage gaps and comparison limits. The local summary leaves out private goals unless the operator supplies a public description. See [the walkthrough](docs/WORKFLOW.md#existing-projects).
 
-## Verified locally on 2026-12-28
+## Milestone 2 verification on 2026-12-28
 
 Windows with Node 26.15.1 and npm 11.21.3. The final `npm test` run had 137 tests, 132 passed, zero failed and five skipped. Skips covered the large Bubblewrap workspace, symlink parent, confined provider, managed repairs and Linux two-cycle fixture.
 
@@ -21,7 +31,7 @@ Manual installation and Ledger verification passed. Ledger correctly failed its 
 
 ## Next action
 
-Confirm the merged revision in Git history before release. The eight hosted jobs cover the Linux managed-baseline marker check, existing isolation fixtures, browser smoke and six Windows and Ubuntu jobs. Use their recorded results to avoid repeating completed checks.
+Review the Milestone 3 diff. On owner instruction, open the pull request and check all six platform jobs, browser smoke and Linux isolation including the new managed reproduction fixture before merging. Record the PR, merge commit and hosted results here.
 
 Observe five first-time users fixing an existing-project defect. Record time to first useful action, where they pause and whether they can explain the result. Live assistant sessions require separate consent. Follow [release checks](.github/RELEASING.md) before distribution.
 

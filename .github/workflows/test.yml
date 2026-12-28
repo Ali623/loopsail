@@ -30,7 +30,7 @@ jobs:
           $cli = Join-Path $dest 'node_modules/.bin/loopsail'
           if ($IsWindows) { $cli += '.cmd' }
           $env:LOOPSAIL_TEST_CLI = Join-Path $dest 'node_modules/loopsail/bin/loopsail.mjs'
-          node --test tests/reliability.test.mjs tests/existing.test.mjs
+          node --test tests/reliability.test.mjs tests/existing.test.mjs tests/engineering.test.mjs
           & $cli guide
           & $cli -C "$dest/setup" install --agent manual --yes
           & $cli -C "$dest/native" install --agent claude --yes
@@ -86,8 +86,8 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/fixture" --offline --ignore-scripts --no-audit --no-fund "$RUNNER_TEMP/$file"
           export LOOPSAIL_TEST_CLI="$RUNNER_TEMP/fixture/node_modules/loopsail/bin/loopsail.mjs"
           export LOOPSAIL_REQUIRE_ISOLATION=1
-          node --test --test-reporter=tap --test-name-pattern='Bubblewrap|Confined provider|Managed roles|required Linux isolation' tests/product.test.mjs tests/managed-source.test.mjs tests/reliability.test.mjs | tee "$RUNNER_TEMP/isolation.tap"
-          grep -q '^# pass 4$' "$RUNNER_TEMP/isolation.tap"
+          node --test --test-reporter=tap --test-name-pattern='Bubblewrap|Confined provider|Managed roles|required Linux isolation' tests/product.test.mjs tests/managed-source.test.mjs tests/reliability.test.mjs tests/engineering.test.mjs | tee "$RUNNER_TEMP/isolation.tap"
+          grep -q '^# pass 5$' "$RUNNER_TEMP/isolation.tap"
           project=$(mktemp -d)
           cli="$RUNNER_TEMP/fixture/node_modules/.bin/loopsail"
           echo "import fs from 'node:fs'; fs.writeFileSync('marker','ran');" > "$project/check.mjs"

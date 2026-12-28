@@ -1,3 +1,4 @@
+import {select,beforeWork,proofIssue,featurePlan,reviewCriteria} from './policy.mjs';
 import {outcome,environment} from './comparison.mjs';
 import {observation} from './evidence.mjs';
 import { ensure, string, Stop, argv } from './util.mjs';
@@ -73,13 +74,14 @@ export function record(s, type, text, data = {}) {
     stage: s.stage, task: s.tasks[s.index] ? s.index + 1 : null, type, text, ...data });
 }
 
-export function create(goal, stack, checks, confirm = false) {
+export function create(goal, stack, checks, confirm = false, workflow) {
   const s = {
     version: 2, goal: string(goal, 'Goal'), stack: string(stack, 'Stack', 500),
     checks: checks.map(argv), confirm, stage: 'brief', cycle: 1, index: 0,
     brief: null, design: null, tasks: [], feedback: null, verification: null,
     blocker: null, notes: [], history: [], archives: [],
   };
+  select(s,workflow);
   record(s, 'started', s.goal);
   return s;
 }
@@ -94,10 +96,11 @@ export function validate(s) {
   return s;
 }
 
-export function newCycle(s, goal) {
+export function newCycle(s, goal, workflow) {
   ensure(s.stage === 'ready', 'Finish the current goal before starting another.');
-  const next = create(goal, s.stack, s.checks, s.confirm);
+  const next = create(goal, s.stack, s.checks, s.policy?.previousConfirm??s.confirm, workflow);
   const { history, archives, ...snapshot } = s;
+  delete s.policy;
   Object.assign(s, next, { history, archives: [...archives, snapshot], cycle: s.cycle + 1 });
   for(const key of ['arrival','baseline','latest','writeReview','writeGrants']) delete s[key];
   delete s.testManifests;
@@ -131,6 +134,7 @@ export function result(s, response, actor = 'operator') {
     record(s, 'blocked', s.blocker, { actor });
     return;
   }
+  if(['build','fix','review'].includes(s.stage))beforeWork(s);
   const task = s.tasks[s.index];
   switch (s.stage) {
     case 'brief': {
@@ -146,7 +150,9 @@ export function result(s, response, actor = 'operator') {
         title: string(t?.title, 'Task title', 500), acceptance: string(t?.acceptance, 'Task acceptance', 2000),
         fixes: 0, done: false, work: '', review: '',
       }));
-      s.design = string(response.design, 'Design');
+      const design=string(response.design,'Design');
+      featurePlan(s,tasks,response);
+      s.design=design;
       s.tasks = tasks;
       record(s, 'planned', s.design, { actor, tasks: tasks.map(t => t.title) });
       s.stage = s.confirm ? 'confirm' : 'build';
@@ -169,7 +175,7 @@ export function result(s, response, actor = 'operator') {
       const evidence = response.evidence ?? [];
       ensure(Array.isArray(evidence) && evidence.length <= s.brief.criteria.length, 'Expected one evidence entry per covered criterion.');
       const seen = new Set();
-      task.evidence = evidence.map(entry => {
+      const observations = evidence.map(entry => {
         const id = entry?.criterion;
         ensure(Number.isInteger(id) && id > 0 && id <= s.brief.criteria.length && !seen.has(id),
           'Use unique criterion numbers from the brief, starting at 1.');
@@ -177,6 +183,8 @@ export function result(s, response, actor = 'operator') {
         return {criterion:id, detail:string(entry.detail,'Evidence',2000),
           ...observation(s.verification,id,entry.check)};
       });
+      reviewCriteria(s,seen);
+      task.evidence=observations;
       task.testManifest = s.verification?.manifest;
       task.reviewChecks = s.verification?.results.map(r => r.command) ?? [];
       record(s, 'accepted', summary, { actor });
@@ -204,7 +212,9 @@ export function fail(s, kind, message, metadata = {}) {
   s.stage = 'fix';
 }
 
-export function checked(s, results, fingerprint, manual = null) {
+export function checked(s, results, fingerprint, manual = null, manifest) {
+  beforeWork(s);
+  if(s.policy)delete s.policy.issue;
   ensure(['check','final'].includes(s.stage), 'A check is not due. Run loopsail next.');
   if(s.baseline)s.latest={revision:fingerprint,...outcome(s.checks,results,manual?'manual':environment(s))};
   const failed = results.find(r => !r.passed);
@@ -213,7 +223,13 @@ export function checked(s, results, fingerprint, manual = null) {
     return fail(s, 'check', message, { results });
   }
   ensure(results.length || manual, 'No checks were executed.');
-  s.verification = { fingerprint, manual, results };
+  const issue=proofIssue(s,results,manifest);
+  if(issue) {
+    s.policy.issue=issue;
+    record(s,'workflow-paused',issue.reason,{issue});
+    return;
+  }
+  s.verification = { fingerprint, manual, results, manifest };
   record(s, manual ? 'manual-check' : 'checks-passed', manual || results.length + ' checks passed.', { results });
   s.feedback = null;
   s.stage = s.stage === 'final' ? 'ready' : 'review';
@@ -231,9 +247,11 @@ export function confirmation(s, feedback) {
   ensure(s.stage === 'confirm', 'No plan confirmation pending.');
   if (feedback !== undefined) {
     s.feedback = { kind: 'plan', message: string(feedback, 'Revision') };
-    record(s, 'plan-revision', feedback);
+    record(s, 'plan-revision', feedback, s.policy?{previous:{tasks:s.tasks,policy:{...s.policy}}}:{});
+    if(s.policy){delete s.policy.boundary;s.tasks=[];delete s.planDetails;}
     s.stage = 'plan';
   } else {
+    ensure(!s.policy || s.policy.approved,'Review workflow evidence before approving.');
     record(s, 'approved', 'The operator confirmed the plan.');
     s.stage = 'build';
   }
@@ -284,6 +302,7 @@ export function guard(s, currentFingerprint) {
 }
 
 export function preserveRegressionChecks(s, next) {
+  ensure(!s.policy?.approved || JSON.stringify(next)===JSON.stringify(s.checks),"Keep the approved workflow commands.");
   if (!s.baseline && !s.tasks.some(t => t.done) && !s.history?.some(e => e.cycle===s.cycle && e.type==='accepted')) return;
   for (const command of s.checks) {
     ensure(next.some(c => JSON.stringify(c) === JSON.stringify(command)),

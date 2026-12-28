@@ -77,6 +77,7 @@ export function nextAction(s, stale, fallback) {
   }
   if (['check','final'].includes(s.stage)) {
     if (s.checks.length) return 'loopsail check';
+    if(s.policy?.approved)return 'loopsail check --manual "Describe what you verified"';
     if (s.stage === 'final') return 'loopsail check --manual "Describe your final acceptance test"   or   loopsail reopen to add automated checks';
     return 'loopsail check --check "your test command"   or   loopsail check --manual "What you verified"';
   }

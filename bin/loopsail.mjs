@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import {approveWorkflow,reproduce} from '../src/reproduction.mjs';
+import {workflows,pendingBug} from '../src/policy.mjs';
 import {secret} from '../src/guard.mjs';
 import {existingWizard} from '../src/existing-wizard.mjs';
 import {approvalGuard,comparisonReport} from '../src/baseline.mjs';
@@ -79,6 +81,10 @@ Other actions
 
 Options
   -C DIR                      Project directory, created if needed by init
+  --workflow bug|feature|refactor   Choose on init, start, planning or new
+  loopsail approve --criterion N --steps TEXT --observed TEXT --expected TEXT [--scope TEST]
+  loopsail done "Design" --task TEXT --map T1=1,2 --boundary TEXT
+  loopsail reproduce --revision N --check-number N --case ID [--baseline]
   --stack "any tools"         Language and framework preference
   --check "cmd arg"           Repeat for all checks. Keep accepted task checks.
   --criterion "text"          Brief criterion or review evidence "1 observation"
@@ -106,6 +112,7 @@ Exit 0 = success, 1 = blocked or failed check, 2 = invalid input or setup.`;
 
 const str = { type: 'string' }, flag = { type: 'boolean' }, many = { type: 'string', multiple: true };
 const options = {
+  workflow:str,steps:str,observed:str,expected:str,case:str,'check-number':str,baseline:flag,map:many,boundary:str,
   'public-goal':str,existing:flag,managed:flag,compare:flag,summary:flag,strict:flag,focus:many,source:flag,refresh:flag,'max-bytes':str,from:str,revision:str,questionnaire:flag,team:str,kind:str,type:str,mode:str,repos:str,architecture:str,theme:str,data:str,login:str,
   hosting:str,review:str,ops:str,features:str,budget:str,scope:many,id:str,owner:str,path:str,
   contract:str,worker:str,yes:flag,apply:flag,'dry-run':flag,
@@ -129,10 +136,17 @@ function guided(s, summary, opts) {
   string(summary, 'Summary');
   ensure(!opts.criterion || ['brief','review'].includes(s.stage), 'Use --criterion for a brief or review.');
   ensure(!opts.task || s.stage === 'plan', 'Use --task only when finishing a plan.');
+  ensure(!(opts.map || opts.boundary!==undefined) || (s.stage==='plan' && s.policy?.kind==='feature'),'Use --map and --boundary for feature planning.');
   if (s.stage === 'brief') return result(s, { summary, criteria: opts.criterion ?? [summary] });
   if (s.stage === 'plan') {
     const tasks = (opts.task || [s.goal]).map(title => ({ title, acceptance: title }));
-    return result(s, { design: summary, tasks });
+    for(const map of opts.map??[]) {
+      const match=/^T([1-9]\d*)=([1-9]\d*(?:,[1-9]\d*)*)$/.exec(map);
+      const task=match && tasks[Number(match[1])-1];
+      ensure(task && !task.criteria,'Use one --map T1=1,2 per task.');
+      task.criteria=match[2].split(',').map(Number);
+    }
+    return result(s, { design: summary, tasks, boundary:opts.boundary });
   }
   if (s.stage === 'review') return result(s, { verdict: 'pass', summary,
     evidence:opts.criterion?.map(line => {
@@ -175,6 +189,7 @@ async function main() {
   for (const key of Object.keys(opts)) {
     ensure(key === 'project' || allowed[cmd].includes(key), 'Unexpected --' + key + ' for ' + cmd + '.');
   }
+  ensure(opts.workflow===undefined || workflows.includes(opts.workflow),'Choose --workflow bug, feature or refactor.');
   if (Object.hasOwn(routes,cmd)) {
     ensure(more.length<=1,'Unexpected arguments.');
     if (!positionals.length && cmd==='install' && !Object.keys(opts).some(k=>k!=='project')) {
@@ -212,7 +227,7 @@ async function main() {
   }
   function showNext(s,p) {
     const prefix=assistant && assistantPrefix(root);
-    if(s.arrival && !s.baseline)return handoff(p,store.root);
+    if(s.policy || s.arrival && !s.baseline)return handoff(p,store.root);
     if(prefix && !s.managed) {
       const info=route(s,p.stale,'status',prefix);
       const next=info.suggestions.slice(0,3).map(item=>item.command).join('   ');
@@ -239,7 +254,7 @@ async function main() {
     ensure(!opts.existing || (value && !opts.auto),'Use init "Goal" --existing, then inspect loopsail baseline.');
     const info = await setup(root, value, opts);
 
-    const state = create(info.goal, info.stack, info.checks, !!opts['pause-plan']);
+    const state = create(info.goal, info.stack, info.checks, !!opts['pause-plan'],opts.workflow);
     if(opts.existing) {
       state.arrival=snapshot(root);
       state.confirm=true;
@@ -291,7 +306,7 @@ async function main() {
     }
     if (opts.json) {
       const prefix=assistant && assistantPrefix(root);
-      if(prefix && !s.managed && (!s.arrival || s.baseline)) {
+      if(prefix && !s.policy && !s.managed && (!s.arrival || s.baseline)) {
         const {suggestions}=route(s,p.stale,'status',prefix);
         return json({...p,next:suggestions[0].command,suggestions});
       }
@@ -337,6 +352,7 @@ async function main() {
     if(s.arrival && !s.baseline && ['auto','done','submit','approve'].includes(cmd))
       throw new Stop('Preview loopsail baseline first.');
     if(pendingPlan(s) && ['done','submit','auto'].includes(cmd)) throw new Stop('Continue in your assistant with loopsail planning.');
+    if(cmd==='auto' && s.stage==='build' && pendingBug(s))throw new Stop('Run loopsail reproduce first.');
     if (cmd === 'auto') {
       ensure(!s.managed,'This cycle uses managed execution. Use loopsail run.');
       const config = automation(opts, timeout);
@@ -355,7 +371,12 @@ async function main() {
     if (['review','final','ready'].includes(s.stage) && cmd !== 'reopen') guard(s, fingerprint(store.root));
     switch (cmd) {
       case 'done': guided(s, value, opts); break;
-      case 'approve': approvalGuard(root,s); confirmation(s); break;
+      case 'approve': approvalGuard(root,s); approveWorkflow(root,s,opts); confirmation(s); break;
+      case 'reproduce': {
+        const attempt=await reproduce(store,s,opts,timeout);
+        if(!attempt.manual)process.exitCode=1;
+        return json(attempt);
+      }
       case 'revise':
         confirmation(s, string(value, 'Feedback'));
         if (assistant && s.profile && !s.managed) s.assistantPlanning=true;
@@ -379,7 +400,7 @@ async function main() {
         answer(s, value);
         break;
       case 'new':
-        newCycle(s, value);
+        newCycle(s, value,opts.workflow);
         delete s.profile; delete s.planDetails; delete s.assistantPlanning;
         if(assistant && !s.managed) { s.confirm=true; s.assistantPlanning=true; }
         if (opts['pause-plan']) s.confirm = true;
@@ -407,7 +428,7 @@ async function main() {
     }
     store.save(s);
     log(showNext(s,packet(s)));
-    if (cmd === 'check' && s.stage === 'fix') process.exitCode = 1;
+    if (cmd === 'check' && (s.stage === 'fix'||s.policy?.issue)) process.exitCode = 1;
   });
 }
 

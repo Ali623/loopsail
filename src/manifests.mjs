@@ -1,5 +1,6 @@
 import {sourceEntries,readSource} from './guard.mjs';
 import {fileRole} from './stack.mjs';
+import {proofIssue} from './policy.mjs';
 import {digest} from './util.mjs';
 
 // Collect once per successful run. No file contents or absolute paths enter state.
@@ -16,4 +17,11 @@ export function testManifest(root,state) {
   state.testManifests ??= {};
   state.testManifests[id] ??= manifest;
   return id;
+}
+
+export function definitionIssue(root,state) {
+  const p=state.policy;
+  if(!p?.reproduction?.manifest && !p?.protectedCases?.length)return;
+  const snapshot={...state,testManifests:{...state.testManifests}};
+  return proofIssue(snapshot,undefined,testManifest(root,snapshot));
 }

@@ -1,3 +1,4 @@
+import {guidance,pending,unsupported,preservation} from './policy.mjs';
 import {planningFacts,compare,comparisonText} from './comparison.mjs';
 import {planningInstructions, pendingPlan, planningExample} from './planning.mjs';
 import {interactive, heading, bold, gold, accent} from './terminal.mjs';
@@ -55,20 +56,32 @@ export function packet(s, stale = false) {
   const phase = stages[s.stage];
   const evidence = assessment(s,stale);
   const recovery = s.stage === 'ready' && evidence.issues.find(i => !i.advisory && i.task);
+  const criteria=s.tasks[s.index]?.criteria;
+  const review=s.stage==='review' && criteria ?
+    'loopsail done "Reviewed" '+criteria.map(n=>'--criterion "'+n+' observation"').join(' ') : phase.manual;
   const fallback = recovery ? 'loopsail report   or   '+recovery.action
-    : pendingPlan(s) ? 'Continue in your assistant with loopsail planning.' : phase.manual;
-  const next = nextAction(s, stale, fallback);
+    : pendingPlan(s) ? 'Continue in your assistant with loopsail planning.' : review;
+  const pause=unsupported(s)??pending(s)??s.policy?.issue;
+  const feature=s.policy?.kind==='feature';
+  const planning=feature && s.stage==='plan';
+  const base=pendingPlan(s) ? planningExample(s) : phase.example ?? null;
+  const example=planning && !pendingPlan(s)?{...base,boundary:'Reject invalid input',
+    tasks:[{...base.tasks[0],criteria:s.brief.criteria.map((_,i)=>i+1)}]}:base;
+  const protection=s.policy?.kind==='refactor' && s.baseline ? preservation(s.baseline) : undefined;
+  const manual=planning && !pendingPlan(s)?'loopsail done "Design" --task "Change" --map T1='+s.brief.criteria.map((_,i)=>i+1).join(',')+' --boundary "Failure case"':
+    s.policy?.kind==='bug' && s.stage==='confirm'?'loopsail approve --criterion 1 --steps "Steps" --observed "Actual" --expected "Expected" [--scope FILE]':fallback;
+  const next = pause?.action ?? nextAction(s, stale, manual);
   return {
-    baseline:planningFacts(s), comparison:s.baseline && s.latest ? compare(s.baseline,s.latest) : undefined,
+    policy:s.policy,protection,baseline:planningFacts(s), comparison:s.baseline && s.latest ? compare(s.baseline,s.latest) : undefined,
     version: 1, revision: s.history.length, managed: !!s.managed, profile: s.profile, goal: s.goal, stack: s.stack, cycle: s.cycle,
-    stage: s.stage, role: phase.role, instruction: phase.instruction, stale,
+    stage: s.stage, role: phase.role, instruction: pause?.reason ?? phase.instruction, stale,
     brief: s.brief, design: s.design, readiness:evidence.readiness, issues:evidence.issues,
     decisions:s.decisions ?? [], reviewProvider:s.reviewProvider,
-    tasks: s.tasks.map(({id, title, done, acceptance, depends}) => ({id, title, done, acceptance, depends})),
+    tasks: s.tasks.map(({id, title, done, acceptance, depends, criteria}) => ({id, title, done, acceptance, depends, criteria})),
     taskNumber: s.tasks.length ? s.index + 1 : 0,
     current: s.tasks[s.index] ?? null, checks: s.checks, verification: s.verification,
     feedback: s.feedback, notes: s.notes.slice(-6), blocker: s.blocker,
-    planDetails:s.planDetails, replyExample: pendingPlan(s) ? planningExample(s) : phase.example ?? null, next,
+    planDetails:s.planDetails, replyExample: pause ? null : example, next,
   };
 }
 
@@ -83,17 +96,23 @@ export function handoff(p, root) {
   const lines = [interactive ? heading(p.stage==='confirm'?'Review your plan':p.role)+'\n  '+bold(p.goal) : '# ' + status(p),
     interactive ? '  '+gold(progress(p.stage)) : progress(p.stage), '', 'Stack: ' + p.stack,
     p.stale ? 'Check the changed files before continuing.' : p.blocker ? 'Resolve the open question before continuing.' : p.instruction];
+  if(p.policy)lines.push('Workflow | '+p.policy.kind, guidance[p.policy.kind]??'Upgrade LoopSail.', 'Manual evidence cannot establish automated release readiness.');
+  if(p.policy?.boundary)lines.push('Boundary case | '+p.policy.boundary);
+  if(p.protection)lines.push('Protected cases | '+p.protection.protectedCases.map(c=>c.id).join(', '));
+  if(p.policy?.scope?.length)lines.push('Approved test files | '+p.policy.scope.join(', '));
+  if(p.policy?.reproduction)lines.push(p.policy.reproduction.manual?'Manual reproduction recorded':'Reproduced | '+p.policy.reproduction.id);
   if (root) lines.push('',branchGuide(root,p));
-  if (p.brief && !interactive) lines.push('', '## Acceptance', p.brief.summary, ...p.brief.criteria.map(c => '- ' + c));
+  if(p.policy && p.brief)lines.push('',section('Acceptance'),p.brief.summary,...p.brief.criteria.map((c,i)=>'C'+p.cycle+'-R'+(i+1)+' '+c));
+  else if (p.brief && !interactive) lines.push('', '## Acceptance', p.brief.summary, ...p.brief.criteria.map(c => '- ' + c));
   else if (p.brief) {
     const goals = [...new Set([p.brief.summary,...p.brief.criteria])].filter(c=>c!==p.goal);
     if(goals.length) lines.push('', section('Acceptance'), ...goals.map(c => '- ' + c));
   }
   if (p.current && !['confirm','plan','ready'].includes(p.stage)) {
-    lines.push('', section(interactive ? 'Current task '+p.taskNumber+' of '+p.tasks.length : 'Current task'), p.current.title, 'Success means: ' + p.current.acceptance);
+    lines.push('', section(interactive ? 'Current task '+p.taskNumber+' of '+p.tasks.length : 'Current task'), p.current.title+(p.current.criteria?' | Criteria '+p.current.criteria.join(', '):''), 'Success means: ' + p.current.acceptance);
   }
   if (p.design && ['confirm','plan','ready'].includes(p.stage)) lines.push('', section('Plan'), p.design, ...p.tasks.map((t, i) =>
-    (t.done ? '[x] ' : '[ ] ') + (i + 1) + '. ' + t.title + (interactive ? '\n      ' : ' | ') + t.acceptance));
+    (t.done ? '[x] ' : '[ ] ') + (i + 1) + '. ' + t.title + (interactive ? '\n      ' : ' | ') + t.acceptance+(t.criteria?' | Criteria '+t.criteria.join(', '):'')));
   if (p.current?.work) lines.push('', 'Latest change: ' + p.current.work);
   if(p.baseline) {
     lines.push('', 'Baseline | '+p.baseline.environment+(p.baseline.checks.length?' | '+p.baseline.checks.map(r=>'Check '+r.number+' '+r.status).join(', '):' observations recorded'),
@@ -135,7 +154,8 @@ export function prompt(p) {
 export function report(s, stale) {
   const lines = ['# ' + s.goal, '', 'Cycle ' + s.cycle + ' | ' + s.stage + (stale ? ' (files changed)' : ''),
     'Stack: ' + s.stack, ...(s.planDetails ? ['', '## Requirements', s.brief.summary, ...s.brief.criteria, '', s.design] : []), '', '## Tasks'];
-  for (const task of s.tasks) lines.push('- [' + (task.done ? 'x' : ' ') + '] ' + task.title,
+  if(s.policy)lines.push('Workflow | '+s.policy.kind, guidance[s.policy.kind]??'Upgrade LoopSail.');
+  for (const task of s.tasks) lines.push('- [' + (task.done ? 'x' : ' ') + '] ' + task.title+(task.criteria?' | Criteria '+task.criteria.join(', '):''),
     '  Acceptance: ' + task.acceptance, '  Work: ' + task.work, '  Review: ' + task.review,
     '  Repair attempts: ' + task.fixes);
   lines.push('', '## Checks', ...s.checks.map(c => '- ' + display(c)), '', '## History');
