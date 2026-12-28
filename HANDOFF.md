@@ -4,7 +4,7 @@ Read this with [engineering status](IMPLEMENTATION_PLAN.md) before resuming. Kee
 
 ## Current checkpoint
 
-[Milestone 3](ENGINEERING_WORKFLOWS_PLAN.md) was approved and implemented locally on `feat/engineering-workflows` from `8c0f5cb`. See [the user guide](docs/WORKFLOW.md#engineering-workflows) and [the new CLI fixtures](tests/engineering.test.mjs). No remote merge yet.
+[Milestone 3](ENGINEERING_WORKFLOWS_PLAN.md) merged into main through [PR #14](https://github.com/Ali623/loopsail/pull/14) as [c85b944](https://github.com/Ali623/loopsail/commit/c85b944ff844da3eddde1f998223e3ed8f0e2384). See [the user guide](docs/WORKFLOW.md#engineering-workflows) and [the new CLI fixtures](tests/engineering.test.mjs). All eight jobs passed on the [PR](https://github.com/Ali623/loopsail/actions/runs/52293809032) and [merged commit](https://github.com/Ali623/loopsail/actions/runs/52294256262), including Node 20, 22 and 24 on Windows and Ubuntu, browser smoke and Linux isolation with managed reproduction.
 
 - Built the shared versioned policy and explicit plan approval first. Confirmed both duplicate-order paths and unknown-version handling against an offline installed archive before adding features and refactors.
 - Bug reproduction records one owner-requested result, keeps repair counts intact and protects the reviewed test manifest. Feature plans validate task assignments and require observations at the last contributing task. Refactors preserve passing cases by command and execution mode. Manual completion remains separate from automated release evidence.
@@ -31,7 +31,7 @@ Manual installation and Ledger verification passed. Ledger correctly failed its 
 
 ## Next action
 
-Review the Milestone 3 diff. On owner instruction, open the pull request and check all six platform jobs, browser smoke and Linux isolation including the new managed reproduction fixture before merging. Record the PR, merge commit and hosted results here.
+Use the merged workflows for first-time user validation. Start with the bug-fix wizard and record whether a new user can distinguish a matching reproduction from an ordinary failed check.
 
 Observe five first-time users fixing an existing-project defect. Record time to first useful action, where they pause and whether they can explain the result. Live assistant sessions require separate consent. Follow [release checks](.github/RELEASING.md) before distribution.
 
