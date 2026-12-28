@@ -1,3 +1,5 @@
+import {baseline,comparisonReport} from './baseline.mjs';
+import {overview} from './inspection.mjs';
 import {hostSwitch,requireHost} from './execution.mjs';
 import {focus} from './focus.mjs';
 import {protect,checkBaseline} from './protection.mjs';
@@ -24,17 +26,17 @@ import {record,reopen} from './workflow.mjs';
 
 export const routes={
  install:['agent','yes','dry-run'],configure:['agent','yes','dry-run'],uninstall:['yes','dry-run'],doctor:['json'],
- execution:['yes','revision'],planning:[],start:['questionnaire','team','kind','type','mode','repos','architecture','theme','data','login','hosting','review','ops','features','budget','stack','check'],
- preview:[],decision:[],protect:['yes','revision'],gate:['strict'],changes:['scope','yes'],context:['json','scope','max-bytes','source','yes','refresh'],clean:['json','apply','yes','check','timeout'],audit:['json'],rescue:['json','check','timeout'],dashboard:[],
+ baseline:['check','manual','scope','revision','yes','managed','timeout'],execution:['yes','revision'],planning:[],start:['questionnaire','team','kind','type','mode','repos','architecture','theme','data','login','hosting','review','ops','features','budget','stack','check'],
+ preview:[],decision:[],protect:['yes','revision'],gate:['strict'],changes:['scope','yes'],context:['json','scope','max-bytes','source','yes','refresh'],clean:['json','apply','yes','check','timeout'],audit:['json'],rescue:['json','check','timeout','scope'],dashboard:[],
  create:[],benchmark:['json'],recover:['yes'],rollback:['yes'],apply:['scope','yes'],run:['focus','max-bytes','agent','reviewer','worker','scope','check','max-fixes','max-steps','timeout'],
  monitor:[],team:['id','owner'],workspace:['path','id','contract'],deploy:['yes'],'restore-stage':['yes'],share:[],alert:[],plan:[],review:[],sync:[],unlock:['yes']
 };
 const guidedOptions=['revision','mode','from'];
 export const allowed = { ...routes,
-  init: ['stack','check','auto','pause-plan','agent','driver','reviewer','review-driver','max-steps','max-fixes','timeout'],
+  init: ['existing','stack','check','auto','pause-plan','agent','driver','reviewer','review-driver','max-steps','max-fixes','timeout'],
   auto: ['agent','driver','reviewer','review-driver','max-steps','max-fixes','timeout','check'],
   new: ['pause-plan'], done: ['criterion','task',...guidedOptions], check: ['check','manual','timeout',...guidedOptions], verify: ['timeout','revision'],
-  assistant: ['json','from'], demo: ['lang'], next: ['json'], handoff: ['json'], status: ['json'], report: ['json'], detect: ['json'],
+  assistant: ['json','from'], demo: ['lang'], next: ['json'], handoff: ['json'], status: ['json'], report: ['json','compare','summary','public-goal'], detect: ['json'],
   prompt: [], instructions: [], connect: [], note: [], answer: ['revision'], approve: ['revision'], revise: ['revision'], reopen: ['revision','task','yes'], fix: guidedOptions, submit: [],
 };
 
@@ -103,7 +105,10 @@ export async function extended(root,cmd,value,extra,o){
       }
       return console.log(displayScan(doc));
     }
-    const doc=scan(root,cmd);
+    const doc=scan(root,cmd,false,cmd==='rescue' ? o.scope ?? [] : undefined);
+    if(cmd==='rescue'){
+      if(!o.json)console.log(overview(doc.inspection));
+    }
     if(cmd==='rescue'&&o.check){
       doc.baseline=await checks(root,o.check.map(argv),timeout,()=>{});
       for(const check of doc.baseline.filter(r=>!r.passed)){
@@ -114,6 +119,11 @@ export async function extended(root,cmd,value,extra,o){
     return o.json?out(doc):console.log(displayScan(doc));
   }
   const store=new Store(root);
+  if(cmd==='baseline')return store.write(async s=>{
+    const result=await baseline(store,s,value,o,timeout);
+    if(result.failed)process.exitCode=1;
+    return out(result);
+  });
   if(cmd==='execution'){
     ensure(value==='host','Use loopsail execution host to preview the switch.');
     return store.write(s=>out(hostSwitch(store,s,o)));
@@ -185,6 +195,7 @@ export async function extended(root,cmd,value,extra,o){
     const reviewer=o.reviewer ? managedWorker(o.reviewer) : null;
     const worker=managedWorker(provider,o.worker?path.resolve(root,o.worker):null);
     return store.write(async s=>{
+      ensure(!s.arrival || s.baseline,'Preview loopsail baseline first.');
       ensure(!pendingPlan(s),'Finish assistant planning and approve first. See loopsail next.');
       if(o.check){
         ensure(!['ready','review','final'].includes(s.stage),'Reopen before changing checks.');
@@ -231,7 +242,7 @@ export async function extended(root,cmd,value,extra,o){
     return out(cmd==='deploy'?stage(store,current,value,o):restoreStage(store.root,value,o.yes));
   });
   const s=store.load();
-  if(cmd==='dashboard')return console.log('Open '+page(root,'report.html',dashboard(s,!!s.verification&&s.verification.fingerprint!==fingerprint(root))));
+  if(cmd==='dashboard')return console.log('Open '+page(root,'report.html',dashboard(s,!!s.verification&&s.verification.fingerprint!==fingerprint(root),s.baseline?comparisonReport(root,s):null)));
   if(cmd==='plan' && s.planDetails) return out({...share(s),brief:s.brief,stack:s.stack,details:s.planDetails});
   if(['share','plan'].includes(cmd))return out(share(s));
   if(cmd==='review')return out({stage:s.stage,task:s.tasks[s.index],lastCheck:s.verification,alerts:s.alerts,inspection:scan(root,'rescue')});

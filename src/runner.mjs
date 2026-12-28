@@ -1,3 +1,4 @@
+import {guardWork} from './worktree.mjs';
 import {requireHost} from './execution.mjs';
 import {testManifest} from './manifests.mjs';
 import {checkBaseline} from './protection.mjs';
@@ -53,6 +54,7 @@ export async function auto(store, s, config) {
         await testStage(store.root, s, timeout, log);
       } else {
         const readOnly = !['build','fix'].includes(s.stage);
+        if(!readOnly)guardWork(store.root,s,[],true);
         const snapshot = readOnly ? fingerprint(store.root) : null;
         if (readOnly) guard(s, snapshot);
         const reply = worker.respond ? await worker.respond(packet(s)) : await ask(store.root, worker, packet(s), timeout);

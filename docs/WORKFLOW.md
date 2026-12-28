@@ -110,6 +110,39 @@ JavaScript uses Node. The Python demo uses `python3` on Unix or `python` on Wind
 
 Run `loopsail` in a project you already started. New projects store progress in `.loopsail`. LoopSail can resume a compatible `.edai/workflow.json` in its existing folder, including its writer lock. If both folders exist, the new folder takes priority. Check any earlier agent instructions for old command names before asking an agent to resume.
 
+### Inspect before making changes
+
+In a populated folder choose **Change this project** or **Normal setup**. The first path previews eligible files and local Git status before installation. Give the goal, an optional starting file and a trusted command, or describe a manual observation. Choose your assistant or Manual. Confirm installation and baseline separately. A new terminal resumes from saved state without repeating checks.
+
+For read-only inspection, run `loopsail rescue --json` or `loopsail rescue --scope src/orders.mjs`. The latter follows local imports and adds direct callers, including candidate tests, within the context budget. These hints do not authorize writes or sharing. Review the unresolved and omitted counts. Top-level directories are possible components. Git renames appear as removal and addition. Each Git list displays up to 100 eligible paths. Counts include excluded entries. Submodule worktrees are ignored. Missing Git, permission failures and oversized results are reported as unknown. No repository is reported as absent.
+
+### Capture the baseline from the terminal
+
+Use a trusted checkout. This example assumes a project with an existing Node test suite. Choose a working branch before recording the baseline.
+
+```sh
+loopsail init "Reject duplicate orders" --existing --check "node --test"
+loopsail baseline --scope src/orders.mjs
+loopsail baseline --scope src/orders.mjs --yes --revision PREVIEW_HASH
+loopsail next
+```
+
+Replace PREVIEW_HASH with the revision from the preview. Keep all other arguments identical. Use `--managed` on both baseline commands for Linux isolation. Without that flag a fresh local project runs checks as your account. Managed projects remain isolated. If no check commands are configured you can use `--manual "Observed duplicate orders"` instead. To add a baseline to a workflow already at brief, plan or confirm, preview `loopsail baseline` there. In that case the first capture is the earliest available snapshot.
+
+A failed starting check returns exit 1 and saves the observed result. Later commands are marked unrun. Inspect the failure, plan the repair and approve the plan explicitly. A baseline never excuses a failure or replaces later checks. Capturing again before approval requires a new preview and records the replacement. If checks change the source or Git state, inspect the edits before retrying. Capture discards that result and leaves an earlier baseline intact. Trusted command side effects are not rolled back.
+
+### Protect existing work
+
+Review any changes since capture with `loopsail baseline review`. Confirm with the displayed revision only after checking the branch, files and Git index. This acknowledges drift without replacing the original test results. Resolve conflicts before automated work. If Git inspection is unavailable, restore access before allowing automated writes.
+
+To permit a whole-file edit to a file already modified on arrival, preview `loopsail baseline allow --scope src/orders.mjs`. Repeat with `--yes --revision PREVIEW_HASH` to allow that exact path at the reviewed snapshot. Repeat the scope option for multiple files. Ordinary proposal scope, source revision, file hashes and protected-test checks still apply. The unrestricted script driver cannot implement a change over known dirty work. Human editors and explicitly authorized project commands remain responsible for their own changes.
+
+### Compare and prepare a review
+
+Use `loopsail report --compare` after a check, including a failed one. Add `--json` for the setup delta, later changed files, overlaps and command results. The dashboard also compares results. The [case-level format](#optional-case-level-checks) distinguishes fixed, regressed, still failing, newly failing and missing or skipped cases. Aggregate counts alone cannot identify a fix. Different environments, missing commands or ambiguous cases limit comparison. Changes can come from independent editors. File tracking cannot determine authorship.
+
+Run `loopsail report --summary --public-goal "Reject duplicate orders"` for a local summary with reviewed task and file counts, case outcomes and risks. By default the stored goal, paths, command arguments, case names, notes and logs stay out of this summary. Review any public description yourself. No GitHub operation runs.
+
 ## Setup and product commands
 
 For one continuous setup, run `loopsail` in a fresh project folder and confirm the proposed settings. Use the arrow keys or a number to highlight an option, then press Enter. During the questionnaire, use `b` to go back or `q` to save and quit. Run `loopsail` again to resume. Narrow terminals use numbered prompts. Set `NO_COLOR=1` to disable color.

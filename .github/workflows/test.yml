@@ -30,7 +30,7 @@ jobs:
           $cli = Join-Path $dest 'node_modules/.bin/loopsail'
           if ($IsWindows) { $cli += '.cmd' }
           $env:LOOPSAIL_TEST_CLI = Join-Path $dest 'node_modules/loopsail/bin/loopsail.mjs'
-          node --test tests/reliability.test.mjs
+          node --test tests/reliability.test.mjs tests/existing.test.mjs
           & $cli guide
           & $cli -C "$dest/setup" install --agent manual --yes
           & $cli -C "$dest/native" install --agent claude --yes
@@ -88,6 +88,14 @@ jobs:
           export LOOPSAIL_REQUIRE_ISOLATION=1
           node --test --test-reporter=tap --test-name-pattern='Bubblewrap|Confined provider|Managed roles|required Linux isolation' tests/product.test.mjs tests/managed-source.test.mjs tests/reliability.test.mjs | tee "$RUNNER_TEMP/isolation.tap"
           grep -q '^# pass 4$' "$RUNNER_TEMP/isolation.tap"
+          project=$(mktemp -d)
+          cli="$RUNNER_TEMP/fixture/node_modules/.bin/loopsail"
+          echo "import fs from 'node:fs'; fs.writeFileSync('marker','ran');" > "$project/check.mjs"
+          "$cli" -C "$project" init "Check isolation" --existing --check "node check.mjs"
+          revision=$("$cli" -C "$project" baseline --managed | jq -er .revision)
+          "$cli" -C "$project" baseline --managed --yes --revision "$revision" | jq -e '.captured and (.results[0].status == "passed")'
+          test ! -e "$project/marker"
+          "$cli" -C "$project" next --json | jq -e '.managed == true'
   browser:
     runs-on: ubuntu-latest
     steps:

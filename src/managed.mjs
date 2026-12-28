@@ -1,3 +1,4 @@
+import {guardWork} from './worktree.mjs';
 import {testManifest} from './manifests.mjs';
 import {checkBaseline} from './protection.mjs';
 import {adapter,managedLocation} from './adapters.mjs';
@@ -125,6 +126,7 @@ export async function managed(store,s,cfg){
       guard(s,hash);
       console.log((i+1)+'/'+cfg.maxSteps+' | '+stage+' | '+cfg.provider);
       if(stage==='ready')return;
+      if(['build','fix'].includes(stage)) guardWork(store.root,s);
       if(stage==='confirm')throw new Stop('Inspect loopsail next and approve or revise the plan.');
       if(stage==='fix'&&s.tasks[s.index].fixes>=cfg.maxFixes)throw new Stop('Repair limit reached.');
       if(stage==='check'||stage==='final'){

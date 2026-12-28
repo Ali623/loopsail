@@ -24,15 +24,16 @@ export const conventions = [
 
 export function detect(root) {
   const names = fs.readdirSync(root);
-  const stack = [], suggestions = [];
+  const stack = [], suggestions = [], markersFound = [];
   const file = name => path.join(root, name);
   function read(name) {
     const stat = fs.lstatSync(file(name), { throwIfNoEntry: false });
     return stat?.isFile() && stat.size <= 1024 * 1024 ? fs.readFileSync(file(name), 'utf8') : '';
   }
   for (const [label, markers, defaultCheck] of conventions) {
-    if (!markers.some(marker => marker.startsWith('.') ?
-      names.some(name => name.endsWith(marker)) : names.includes(marker))) continue;
+    const matches=names.filter(name=>markers.some(marker=>marker.startsWith('.') ? name.endsWith(marker) : name===marker));
+    if (!matches.length) continue;
+    markersFound.push(...matches.slice(0,10));
     stack.push(label);
     let command = defaultCheck;
     if (label === 'Node.js') {
@@ -50,7 +51,7 @@ export function detect(root) {
     if (label === 'Make' && /^test\s*:/m.test(read('Makefile'))) command = 'make test';
     if (command) suggestions.push(argv(command));
   }
-  return { stack, suggestions };
+  return { stack, suggestions, markers:markersFound };
 }
 
 export function fileRole(name) {

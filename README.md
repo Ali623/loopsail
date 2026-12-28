@@ -78,6 +78,12 @@ Check that everything is working.
 loopsail --help
 ```
 
+## Change an existing project
+
+Run `loopsail` in a populated folder without an active workflow. Choose **Change this project** to inspect the starting files, describe a defect and record a baseline. You can use Manual with no assistant. A trusted test command runs only after confirmation.
+
+Run `loopsail report --compare` after checks to see how results changed. Individual fixes and regressions require stable case IDs. See [the existing-project walkthrough](docs/WORKFLOW.md#existing-projects) for scripted setup, protection of existing work and a local pull request summary.
+
 ## Your first project
 
 ```bash

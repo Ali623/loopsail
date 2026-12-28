@@ -1,9 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import {inspectProject} from './inspection.mjs';
+import {gitState} from './worktree.mjs';
 import {inventory} from './guard.mjs';
 import {detect,fileRole} from './stack.mjs';
 import {applyFiles} from './guard.mjs';
-export function scan(root,mode='rescue',fix=false){
+export function scan(root,mode='rescue',fix=false,inspectionScopes){
   const tree=inventory(root),issues=[...tree.issues],seen=new Map(),files=[];
   let tests=0, implementationFiles=0;
   for(const f of tree.files){
@@ -37,6 +39,9 @@ export function scan(root,mode='rescue',fix=false){
     for(const f of tree.omitted.filter(x=>x.reason==='large or special'))issues.push({severity:'review',path:f.path,rule:'large file omitted',action:'Review this file manually before planning automatic repairs.'});
   }
   const output={mode,implementationFiles,revision:tree.revision,filesRead:tree.files.length,excluded:tree.omitted.length,stack:detect(root),issues:issues.sort((a,b)=>a.severity.localeCompare(b.severity)),proposed:files.map(f=>f.path)};
+  if(inspectionScopes)output.inspection=inspectProject(root,inspectionScopes,{
+    files:tree.files.map(f=>[f.path,f.hash]),git:gitState(root),excluded:tree.omitted.length
+  });
   if(fix&&files.length)output.applied=applyFiles(root,{files},output.proposed,tree.revision);
   return output;
 }
