@@ -82,7 +82,7 @@ const ignored = new Set(['.loopsail-kit', '.loopsail', '.edai', '.git', '.hg', '
 
 // Fingerprint ordinary project files without following symlinks or saving file contents.
 // Generated caches are excluded. This detects drift, not deliberate tampering.
-export function fingerprint(root, {strict=false}={}) {
+export function fingerprint(root, {strict=false,omit=[]}={}) {
   const hash = createHash('sha256');
   const buf = Buffer.alloc(65536);
   function walk(dir) {
@@ -94,6 +94,7 @@ export function fingerprint(root, {strict=false}={}) {
       ensure(!strict || stat.isFile(), 'Independent tests must contain regular files only.');
       if (!stat.isFile() && !stat.isSymbolicLink()) continue;
       const key = path.relative(root, f).split(path.sep).join('/');
+      if (stat.isFile() && omit.includes(key)) continue;
       if (stat.isSymbolicLink()) {
         hash.update(JSON.stringify([key, 'link', fs.readlinkSync(f)]));
         continue;

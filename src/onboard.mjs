@@ -52,7 +52,7 @@ async function collect(root,det){
     let a=read(root,'answers.json',{}), step=0;
     let resume=true;
     while(true){
-      const keys=a.route==='quick'?['goal','team','route','type','data','check','finish']:['goal','team','route','kind','type','mode','data',...(['web','api','mobile'].includes(a.type)?['login']:[]),
+      const keys=a.route==='quick'?['goal','team','route','type','data','check','finish']:['goal','team','route','workflow','kind','type','mode','data',...(['web','api','mobile'].includes(a.type)?['login']:[]),
         ...(visual(a.type)?['theme']:[]),'details',...(a.details==='custom'?['repos','architecture','stack','features','hosting','ops','budget']:[]),
         ...(a.team&&a.team!=='solo'?['review']:[]),'check','finish'];
       const k=keys[step];
@@ -62,7 +62,8 @@ async function collect(root,det){
       const section=k==='finish'?'Review choices':step<3?'Project brief':a.route==='quick'?'Quick setup':'Custom setup';
       console.log(heading(section, 'Step '+(step+1)+(a.route==='quick'?' of '+keys.length:'')));
       let value;
-      if(k==='route')value=await pick('How much setup would you like?', [['quick','Recommend a starting plan'],['detail','Choose individual settings']],'',true,a.route==='detail'?1:0);
+      if(k==='workflow')value=await pick('Optional evidence workflow', [['standard','Standard'],['bug','Bug fix'],['feature','Feature'],['refactor','Refactor']],'',true);
+      else if(k==='route')value=await pick('How much setup would you like?', [['quick','Recommend a starting plan'],['detail','Choose individual settings']],'',true,a.route==='detail'?1:0);
       else if(k==='finish'){
         console.log('');
         for(const key of keys.slice(0,-1)){
@@ -110,11 +111,12 @@ export async function onboard(store,goal,o){
   const provider=read(root,'install.json')?.provider;
   const saved=read(root,'answers.json');
   if(!provider && !saved) console.log(welcome);
-  const preset=Object.keys(o).some(k=>!['project','check','stack','questionnaire'].includes(k));
+  const preset=Object.keys(o).some(k=>!['project','check','stack','questionnaire','workflow'].includes(k));
   if(provider && provider!=='manual' && !o.questionnaire && !preset && (goal || !saved)) {
     const instructions=planningHandoff(root,Boolean(goal));
+    ensure(!o.workflow || goal,'Provide a goal with --workflow, or choose it on the first planning submission.');
     if(goal) {
-      const state=create(goal,o.stack||det.stack.join(', ')||'To be decided',o.check||[],true);
+      const state=create(goal,o.stack||det.stack.join(', ')||'To be decided',o.check||[],true,o.workflow);
       state.assistantPlanning=true;
       store.init(state);
     } else ensure(!o.check && !o.stack,'Give a goal with --check or --stack.');
@@ -135,7 +137,7 @@ export async function onboard(store,goal,o){
   a.stack=input.stack||det.stack.join(', ')||stacks[a.type]||'Choose tools for this target';
   const checks=Array.isArray(input.check)?input.check:input.check?[input.check]:[];
   if(a.type==='web'&&a.login==='none'&&a.data==='unknown')a.data='public';
-  const state=create(a.goal,a.stack,checks.map(argv),true);
+  const state=create(a.goal,a.stack,checks.map(argv),true,o.workflow??(input.route==='detail' && input.workflow!=='standard'?input.workflow:undefined));
   state.profile=a;
   const criteria=[a.goal,'Prove the primary outcome and one failure case with repeatable checks.'];
   if(a.login&&a.login!=='none')criteria.push('Verify sign-in and that two accounts cannot read each other’s records.');
@@ -152,7 +154,8 @@ export async function onboard(store,goal,o){
   const design=[a.stack+'. '+reason, a.architecture+' architecture, '+a.repos+' repository layout. '+(a.repos==='single'?'Coordinate contract changes in one tree.':'Pin compatible contract revisions across components.'),
     'Design: '+(a.theme||'no interface')+'. Work together: '+a.team+' / '+a.review+' review. Mode: '+a.mode+'.','Scope: '+a.features+'. Data: '+a.data+'. Login: '+(a.login||'local')+'.',
     'Delivery: '+a.hosting+'. Operations: '+a.ops+'. Budget: '+a.budget+'.'].join('\n');
-  result(state,{design,tasks},'questionnaire');
+  if(state.policy?.kind==='feature')for(const task of tasks)task.criteria=criteria.map((_,i)=>i+1);
+  result(state,{design,tasks,boundary:criteria[1]},'questionnaire');
   if(a.theme) console.log('Open the static design sample before approval: '+page(root,'preview.html',preview(a.theme,a.goal)));
   store.init(state);
   console.log(handoff(packet(state),root));

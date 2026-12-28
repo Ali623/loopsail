@@ -1,5 +1,6 @@
+import {beforeWork} from './policy.mjs';
 import {guardWork} from './worktree.mjs';
-import {testManifest} from './manifests.mjs';
+import {testManifest,definitionIssue} from './manifests.mjs';
 import {checkBaseline} from './protection.mjs';
 import {adapter,managedLocation} from './adapters.mjs';
 import fs from 'node:fs';
@@ -99,6 +100,7 @@ export async function stageRole(store,s,role,cfg){
   return true;
 }
 export async function managed(store,s,cfg){
+  if(s.policy?.approved)beforeWork({...s,managed:true});
   ensure(s.checks.length,'Provide trusted --check commands before running.');
   ensure(!read(store.root,'transaction.json')?.active,'Run loopsail recover first.');
   ensure(!s.blocker,'Resolve the open question with loopsail answer.');
@@ -130,12 +132,14 @@ export async function managed(store,s,cfg){
       if(stage==='confirm')throw new Stop('Inspect loopsail next and approve or revise the plan.');
       if(stage==='fix'&&s.tasks[s.index].fixes>=cfg.maxFixes)throw new Stop('Repair limit reached.');
       if(stage==='check'||stage==='final'){
+        const issue=definitionIssue(store.root,s);
+        if(issue){s.policy.issue=issue;store.save(s);throw new Stop(issue.reason);}
         const runs=await confinedChecks(store.root,s.checks,cfg.timeout);
         const manifest=runs.every(r=>r.passed) ? testManifest(store.root,s) : undefined;
         ensure(hash===fingerprint(store.root),'Source changed during checks.');
         checkBaseline(store.root,s);
-        checked(s,runs,hash);
-        if(manifest)s.verification.manifest=manifest;
+        checked(s,runs,hash,null,manifest);
+        if(s.policy?.issue){store.save(s);throw new Stop(s.policy.issue.reason);}
         if(s.feedback)console.log(s.feedback.message);
       }else{
         const selected=stage==='review'?['qa','security','reviewer']:stage==='brief'?['analyst']:stage==='plan'?['architect']:[s.tasks[s.index].role||'developer'];

@@ -39,7 +39,9 @@ export async function existingWizard(root) {
       options.manual=await ask('What did you observe before making changes?');
       if(!options.manual || options.manual==='q')return true;
     }
-    const s=create(goal,info.stack.join(', ')||'Existing project',commands,true);
+    const workflow=await pick('Optional evidence workflow',[['standard','Standard'],['bug','Bug fix'],['feature','Feature'],['refactor','Refactor']]);
+    if(!workflow)return true;
+    const s=create(goal,info.stack.join(', ')||'Existing project',commands,true,workflow==='standard'?undefined:workflow);
     console.log('Setup adds private .loopsail and .loopsail-kit records. Review any assistant instructions before installation.');
     if(!read(root,'install.json') && !await install(root,'install',{continueSetup:true}))return true;
     const provider=read(root,'install.json').provider;

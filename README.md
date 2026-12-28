@@ -84,6 +84,12 @@ Run `loopsail` in a populated folder without an active workflow. Choose **Change
 
 Run `loopsail report --compare` after checks to see how results changed. Individual fixes and regressions require stable case IDs. See [the existing-project walkthrough](docs/WORKFLOW.md#existing-projects) for scripted setup, protection of existing work and a local pull request summary.
 
+## Choose an engineering workflow
+
+For a bug fix, start with `loopsail init "Prevent duplicate orders" --workflow bug --check "node checks.mjs"`. Review and approve the plan, then reproduce the failure before changing the implementation. Use `--workflow feature` to link requirements to tasks or `--workflow refactor` to preserve passing baseline cases. Omit the option for the standard flow.
+
+See [engineering workflows](docs/WORKFLOW.md#engineering-workflows) for examples, manual evidence and recovery.
+
 ## Your first project
 
 ```bash

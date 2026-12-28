@@ -1,6 +1,7 @@
-import {digest, ensure} from './util.mjs';
+import {identity,policyIssues} from './policy.mjs';
+import {ensure} from './util.mjs';
 
-export const checkId = argv => digest(JSON.stringify(argv));
+export const checkId = identity;
 
 function supports(run, criterion) {
   if (!run?.passed || !run.argv || !run.tests?.length) return false;
@@ -29,7 +30,7 @@ export function observation(verification, criterion, check) {
 
 export function assessment(s, stale) {
   const final = s.verification?.results ?? [];
-  const issues = [], invalid = new Set(), compared = new Map();
+  const issues = policyIssues(s), invalid = new Set(), compared = new Map();
   const current = s.testManifests?.[s.verification?.manifest];
   const files = new Map(current?.files);
   if (stale) issues.push({code:'stale',reason:'Files changed after checks.',action:'loopsail reopen'});
@@ -77,7 +78,7 @@ export function assessment(s, stale) {
   const readiness = stale ? 'stale' : s.stage !== 'ready' ? 'incomplete'
     : s.verification?.manual ? 'manual-only'
     : !final.length ? 'unverified'
-    : invalid.size || uncovered.length || !criteria.length ? 'checks-only' : 'reviewed-with-evidence';
+    : issues.some(i=>!i.advisory) || invalid.size || uncovered.length || !criteria.length ? 'checks-only' : 'reviewed-with-evidence';
   if (s.stage === 'ready' && !stale) for (const c of criteria) {
     if (!uncovered.includes(c.id)) continue;
     const task = c.observations[0]?.task ?? s.tasks.at(-1)?.id;

@@ -1,6 +1,6 @@
 # LoopSail engineering status
 
-Read [the engineering handoff](HANDOFF.md) for completed work and validation limits. The [reliability plan](WORKFLOW_RELIABILITY_PLAN.md) merged in PR #12. The [existing-project plan](EXISTING_PROJECTS_PLAN.md) covers the next workflow increment.
+Read [the engineering handoff](HANDOFF.md) for completed work and validation limits. The [reliability plan](WORKFLOW_RELIABILITY_PLAN.md) merged in PR #12. The [existing-project plan](EXISTING_PROJECTS_PLAN.md) merged in PR #13. The [engineering workflows plan](ENGINEERING_WORKFLOWS_PLAN.md) is implemented on the feature branch.
 
 This file supersedes the earlier concept roadmap for this checkout. The command reference describes the implemented behavior.
 
@@ -11,6 +11,7 @@ This file supersedes the earlier concept roadmap for this checkout. The command 
 | Execution | Guided actions, provider-specific dashboards, revision checks, bounded story and auto instructions, manual tasks, real checks, managed execution continuity, targeted task rechecks, regression command retention after acceptance, command-linked review observations, protected test baselines, optional final reviewer, review repair loops, checkpoints, journaled file and workflow commits, isolated worker fixture | Live Claude and Codex calls, other native workers, broader OS isolation and dependency support |
 | Context | Index eligible files incrementally, follow local import hints within byte limits, focus managed roles while checking all eligible files, prune unrelated subtrees in scoped comparisons, retain project decisions, detect stale results, stop on input limits | Broader language resolution, large-repository summaries and managed workspace performance measurements |
 | Existing projects | Read-only overview, arrival and test snapshots, revision-bound capture and write review, caller hints, case comparisons and local review summary | Five observed user sessions, larger repository measurements and live provider validation |
+| Engineering workflows | Optional bug reproduction with scoped test preparation, feature task mappings, refactor case protection and explicit approval | Hosted matrix, Linux managed reproduction and observed user journeys |
 | Quality | Clean preview and whitespace repair, Rescue baseline, narrow credential audit, reviewed test manifests, streamed Node and portable test summaries, optional case identity gate, evidence gate and static blockers | Reliable test counts across runners, independently verified criterion coverage, semantic refactoring, dependency and licence tooling, general security assessment |
 | Full stack | Ledger frontend, API, local component snapshots and previous snapshot selection, local health observations | Durable production services, authenticated cloud deployments, migration and rollback automation |
 | Team | Feature branch guidance, local Git claims and worktrees, plan export, workspace revision and contract labels | Authenticated distributed scheduling, remote synchronization, merge and API compatibility gates |

@@ -1,3 +1,4 @@
+import {requireKnown} from './policy.mjs';
 import {requiresIsolation} from './execution.mjs';
 import {testBaseline} from './protection.mjs';
 import fs from 'node:fs';
@@ -48,17 +49,18 @@ export class Store {
     return state;
   }
   save(s) {
+    requireKnown(s);
     this.inspect();
     atomic(this.state, JSON.stringify(validate(s), null, 2) + '\n');
   }
-  async write(fn) {
+  async write(fn,inspectOnly=false) {
     this.inspect();
     try { fs.writeFileSync(this.lock, String(process.pid), { flag: 'wx' }); }
     catch (e) {
       if (e.code === 'EEXIST') throw new Stop('Another writer is active. Check ' + this.lock + '.');
       throw e;
     }
-    try { return await fn(this.load()); }
+    try { const state=this.load(); if(!inspectOnly)requireKnown(state); return await fn(state); }
     finally { fs.rmSync(this.lock, { force: true }); }
   }
 }

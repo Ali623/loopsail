@@ -1,3 +1,4 @@
+import {beforeWork} from './policy.mjs';
 import {spawnSync} from 'node:child_process';
 import {digest,ensure,fingerprint} from './util.mjs';
 
@@ -60,6 +61,10 @@ export const stamp = tree => digest(JSON.stringify([tree.revision,tree.git]));
 
 // Direct editors and trusted drivers run outside the proposal protocol.
 export function guardWork(root,state,paths=[],driver=false) {
+  if(state.policy) {
+    beforeWork(state,paths);
+    ensure(["build","fix"].includes(state.stage),"Apply only during build or repair.");
+  }
   if(!state.arrival && !state.baseline)return;
   ensure(state.baseline && ['build','fix'].includes(state.stage),
     'Finish baseline capture and approve the plan before writing.');
@@ -70,7 +75,7 @@ export function guardWork(root,state,paths=[],driver=false) {
   ensure(git.branch===approved.branch && git.head===approved.head,
     'Git branch or HEAD changed. Inspect loopsail baseline review.');
   const current=stamp({git,revision:fingerprint(root)});
-  const started=state.history.some(e=>e.cycle===state.cycle && ['built','files','apply'].includes(e.type));
+  const started=state.history.some(e=>e.cycle===state.cycle && ['built','files','apply','reproduced'].includes(e.type));
   if(!started) ensure(current===(state.writeReview?.stamp ?? stamp(b.tree)),
     'Starting point changed. Inspect loopsail baseline review before automated work.');
   const protectedFiles=state.writeReview?.dirty ?? b.dirty;

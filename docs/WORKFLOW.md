@@ -143,6 +143,63 @@ Use `loopsail report --compare` after a check, including a failed one. Add `--js
 
 Run `loopsail report --summary --public-goal "Reject duplicate orders"` for a local summary with reviewed task and file counts, case outcomes and risks. By default the stored goal, paths, command arguments, case names, notes and logs stay out of this summary. Review any public description yourself. No GitHub operation runs.
 
+## Engineering workflows
+
+Choose a workflow at the start of a cycle with `--workflow bug`, `--workflow feature` or `--workflow refactor`. Use the option with `init`, `start "Goal"`, the first `planning FILE` submission or `new "Goal"`. The existing-project wizard and custom questionnaire offer the same choice. The standard flow remains available. The questionnaire's `--kind` only changes suggestions.
+
+Every selected workflow pauses for approval. Review `loopsail next --json` for the revision, plan, checks and applicable requirements. Configure trusted commands before approval, using `init --check` or a reviewed baseline. Approval fixes the command list and host or managed execution for that cycle. Use `baseline --managed` before approval for managed checks. Manual completion remains possible when no automated checks are configured. It cannot pass the release gate.
+
+### Bug fix
+
+For example, start in a project where the trusted check reports stable case IDs. The check below must emit a portable case named `duplicate` linked to criterion 1.
+
+```sh
+loopsail init "Prevent duplicate orders" --workflow bug --check "node checks.mjs"
+loopsail done "Checkout" --criterion "Two submissions create one order"
+loopsail done "Test repeated submission and fix order creation"
+loopsail approve --criterion 1 --steps "Submit twice" --observed "Two orders" --expected "One order" --scope checks.mjs
+loopsail next --json
+```
+
+Before fixing the implementation, prepare the regression test. Repeat `--scope` on approval for each exact test file that may change. Omit it if the test is already present. The usual proposal, dirty-file and independent-test rules still apply. Inspect the test before executing it. Test paths are classified by naming conventions. An approved script runs with the selected environment's permissions. Host checks and direct editors can change files outside LoopSail's control.
+
+Replace N with the current workflow revision. To reuse an unchanged captured baseline, append `--baseline`. To run one fresh attempt, use the command as shown.
+
+```sh
+loopsail reproduce --revision N --check-number 1 --case duplicate
+```
+
+An example of the failing check's output follows.
+
+```text
+LOOPSAIL_TESTS {"version":2,"cases":[{"id":"duplicate","status":"failed","criteria":[1]}]}
+```
+
+An automated attempt exits 1 even when the expected failure is recorded. Inspect `matched`, `reason` and `next`. A match requires the identified failure with a valid report and a normal test failure exit (1 or a reported failure on exit 0). A timeout, generic error or unexpected pass leaves implementation paused. Inspect the result and request another attempt explicitly using the fresh revision. Attempts stay separate from ordinary check results and repair counts.
+
+When a stable ID is unavailable in guided mode, record actual observations with `loopsail reproduce --revision N --manual "Two saved orders after submitting twice"`. This leaves a release blocker. Configured checks still run.
+
+After a match, fix the implementation, use `done`, `check`, `done "Reviewed" --criterion "1 One saved order"` and the final `check`. Run `verify` and `gate`. Every passing run must retain the identified passing case, command and criterion. LoopSail compares eligible test files by hash because reports cannot reliably locate the definition of a case. New files are allowed. Restore changed tests or renew evidence using the original pre-fix source, branch, authorized paths, command and case. Save your changes first. Reopen reviewed work before renewal and reapply the fix yourself afterward. LoopSail never restores the old source for you. If it is unavailable, the original claim remains blocked.
+
+### Feature
+
+```sh
+loopsail init "Export orders" --workflow feature --check "node checks.mjs"
+loopsail done "Export" --criterion "Valid CSV" --criterion "Reject an empty selection"
+loopsail done "Export design" --task "Encode CSV" --task "Add download" --map T1=1 --map T2=1,2 --boundary "No orders selected"
+loopsail approve
+```
+
+Supply one map per task. In JSON use a numeric `criteria` array on each task or assistant story and a top-level `boundary`. Each criterion must appear at least once. Revise the plan before approval to change the mapping. Review only assigned criteria. Record an observation by the last contributing task, even when an earlier task already has an observation. For the example, T2 needs both 1 and 2. A normal gate requires confirmed test links. Strict mode also checks the case IDs.
+
+### Refactor
+
+Choose `--workflow refactor`, describe observable behavior in the brief, then preview and confirm `loopsail baseline` before approving. Inspect the protected case list and comparison limits. Each passing baseline case must still pass under its original command and execution mode at every check and verification. Additional tests are allowed. Changed definitions require restoration. Plan intended behavior changes in a separate cycle. Existing failures still need repair. Aggregate-only, ambiguous or manual baselines cannot establish preservation for release.
+
+### Resuming
+
+Use `loopsail next` to see the reason for a pause and `loopsail report --json` to inspect local records. The versioned policy is archived on `new`. Select the next workflow explicitly. Unknown versions allow inspection and require an upgrade for workflow changes. Keep local records private. Use `report --summary` to preview a smaller shareable summary.
+
 ## Setup and product commands
 
 For one continuous setup, run `loopsail` in a fresh project folder and confirm the proposed settings. Use the arrow keys or a number to highlight an option, then press Enter. During the questionnaire, use `b` to go back or `q` to save and quit. Run `loopsail` again to resume. Narrow terminals use numbered prompts. Set `NO_COLOR=1` to disable color.

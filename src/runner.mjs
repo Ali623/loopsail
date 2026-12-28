@@ -1,6 +1,7 @@
+import {beforeWork} from './policy.mjs';
 import {guardWork} from './worktree.mjs';
 import {requireHost} from './execution.mjs';
-import {testManifest} from './manifests.mjs';
+import {testManifest,definitionIssue} from './manifests.mjs';
 import {checkBaseline} from './protection.mjs';
 import { ensure, Stop, fingerprint } from './util.mjs';
 import { ask, checks } from './process.mjs';
@@ -9,10 +10,13 @@ import { checked, guard, record, result } from './workflow.mjs';
 
 export async function testStage(root, state, timeout, log, manual) {
   ensure(['check','final'].includes(state.stage), 'No check is due. Run loopsail next.');
+  beforeWork(state);
   requireHost(state);
   checkBaseline(root,state);
   const before = fingerprint(root);
   guard(state, before);
+  const issue=definitionIssue(root,state);
+  if(issue){state.policy.issue=issue;record(state,'workflow-paused',issue.reason,{issue});return;}
   const runs = manual ? [] : await checks(root, state.checks, timeout, log);
   checkBaseline(root,state);
   const manifest = !manual && runs.every(r => r.passed) ? testManifest(root,state) : undefined;
@@ -21,8 +25,8 @@ export async function testStage(root, state, timeout, log, manual) {
     if (state.stage === 'check') throw new Stop('Files changed during checks. Inspect the changes and repeat loopsail check.');
     throw new Stop('Files changed during final checks. Run loopsail reopen and review the changes.');
   }
-  checked(state, runs, after, manual ?? null);
-  if (manifest) state.verification.manifest = manifest;
+  checked(state, runs, after, manual ?? null,manifest);
+  if(state.policy?.issue)log(state.policy.issue.reason);
   if (state.stage === 'fix') log('Check failed. ' + state.feedback.message);
 }
 
@@ -36,6 +40,7 @@ export async function auto(store, s, config) {
     throw new Stop(reason);
   }
   for (let step = 0; step < maxSteps; step++) {
+    if(s.policy?.issue)throw new Stop(s.policy.issue.reason+' '+s.policy.issue.action);
     if (s.stage === 'ready') {
       guard(s, fingerprint(store.root));
       return;

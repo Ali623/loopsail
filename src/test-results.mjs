@@ -34,7 +34,7 @@ export function collectResults() {
       failure = 'invalid test summary';
       return;
     }
-    if (failed) failure = 'reported test failures';
+    if (failed) failure ||= 'reported test failures';
     else if (!passed) failure ||= 'zero tests';
     if (summaries.length >= 100) failure ||= 'too many test summaries';
     else summaries.push({format, total, passed, failed, skipped, criteria, ...(cases ? {cases} : {})});

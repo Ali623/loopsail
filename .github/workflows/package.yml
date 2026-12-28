@@ -18,7 +18,7 @@ jobs:
           mv "$FILE" loopsail.tgz
           npm install --prefix "$RUNNER_TEMP/loopsail" -g --offline --ignore-scripts --no-audit --no-fund ./loopsail.tgz
           export LOOPSAIL_TEST_CLI="$RUNNER_TEMP/loopsail/lib/node_modules/loopsail/bin/loopsail.mjs"
-          node --test tests/reliability.test.mjs tests/existing.test.mjs
+          node --test tests/reliability.test.mjs tests/existing.test.mjs tests/engineering.test.mjs
           cli="$RUNNER_TEMP/loopsail/bin/loopsail"
           "$cli" -C "$RUNNER_TEMP/manual" install --agent manual --yes
           "$cli" create ledger "$RUNNER_TEMP/pocket"
