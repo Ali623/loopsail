@@ -4,6 +4,8 @@ Read this with [engineering status](IMPLEMENTATION_PLAN.md) before resuming. Kee
 
 ## Current checkpoint
 
+The repository now targets package version `0.1.2`, matching the next release after the owner updated tags to `v0.1.0` and `v0.1.1`. The changelog contains the release summary. The README remains version-free.
+
 [Milestone 3](ENGINEERING_WORKFLOWS_PLAN.md) merged into main through [PR #14](https://github.com/Ali623/loopsail/pull/14) as [c85b944](https://github.com/Ali623/loopsail/commit/c85b944ff844da3eddde1f998223e3ed8f0e2384). See [the user guide](docs/WORKFLOW.md#engineering-workflows) and [the new CLI fixtures](tests/engineering.test.mjs). All eight jobs passed on the [PR](https://github.com/Ali623/loopsail/actions/runs/52293809032) and [merged commit](https://github.com/Ali623/loopsail/actions/runs/52294256262), including Node 20, 22 and 24 on Windows and Ubuntu, browser smoke and Linux isolation with managed reproduction.
 
 - Built the shared versioned policy and explicit plan approval first. Confirmed both duplicate-order paths and unknown-version handling against an offline installed archive before adding features and refactors.
