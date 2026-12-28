@@ -29,6 +29,8 @@ jobs:
           npm install --prefix $dest --offline --ignore-scripts --no-audit --no-fund (Join-Path $dest $file)
           $cli = Join-Path $dest 'node_modules/.bin/loopsail'
           if ($IsWindows) { $cli += '.cmd' }
+          $env:LOOPSAIL_TEST_CLI = Join-Path $dest 'node_modules/loopsail/bin/loopsail.mjs'
+          node --test tests/reliability.test.mjs
           & $cli guide
           & $cli -C "$dest/setup" install --agent manual --yes
           & $cli -C "$dest/native" install --agent claude --yes
@@ -66,6 +68,26 @@ jobs:
         run: node bin/loopsail.mjs demo c-sample --lang c
       - if: runner.os == 'Linux'
         run: node bin/loopsail.mjs -C c-sample verify
+  isolation:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: sudo apt-get update && sudo apt-get install -y bubblewrap
+      - name: Require functional isolation and run the packed two-cycle fixture
+        run: |
+          set -eo pipefail
+          file=$(npm pack --silent --pack-destination "$RUNNER_TEMP")
+          npm install --prefix "$RUNNER_TEMP/fixture" --offline --ignore-scripts --no-audit --no-fund "$RUNNER_TEMP/$file"
+          export LOOPSAIL_TEST_CLI="$RUNNER_TEMP/fixture/node_modules/loopsail/bin/loopsail.mjs"
+          export LOOPSAIL_REQUIRE_ISOLATION=1
+          node --test --test-reporter=tap --test-name-pattern='Bubblewrap|Confined provider|Managed roles|required Linux isolation' tests/product.test.mjs tests/managed-source.test.mjs tests/reliability.test.mjs | tee "$RUNNER_TEMP/isolation.tap"
+          grep -q '^# pass 4$' "$RUNNER_TEMP/isolation.tap"
   browser:
     runs-on: ubuntu-latest
     steps:

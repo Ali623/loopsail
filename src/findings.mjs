@@ -14,5 +14,6 @@ export function extendGate(result, report) {
     if (row.severity==='block') blockers.push(row.message);
   }
   return {...result,passed:result.passed && !blockers.length,blockers,
+    externalScope:'this invocation only',
     external:report.findings.map(({severity,message})=>({severity,message}))};
 }

@@ -1,3 +1,4 @@
+import {testManifest} from './manifests.mjs';
 import {checkBaseline} from './protection.mjs';
 import {adapter,managedLocation} from './adapters.mjs';
 import fs from 'node:fs';
@@ -109,6 +110,7 @@ export async function managed(store,s,cfg){
   if(cfg.reviewProvider)s.reviewProvider=cfg.reviewProvider;
   s.confirm=true;
   s.managed=true;
+  delete s.hostApproved;
   record(s,'managed-run',cfg.provider+' | '+cfg.scope.join(', '),{selection,reviewer:cfg.reviewProvider??cfg.provider});
   store.save(s);
   try{
@@ -127,9 +129,11 @@ export async function managed(store,s,cfg){
       if(stage==='fix'&&s.tasks[s.index].fixes>=cfg.maxFixes)throw new Stop('Repair limit reached.');
       if(stage==='check'||stage==='final'){
         const runs=await confinedChecks(store.root,s.checks,cfg.timeout);
+        const manifest=runs.every(r=>r.passed) ? testManifest(store.root,s) : undefined;
         ensure(hash===fingerprint(store.root),'Source changed during checks.');
         checkBaseline(store.root,s);
         checked(s,runs,hash);
+        if(manifest)s.verification.manifest=manifest;
         if(s.feedback)console.log(s.feedback.message);
       }else{
         const selected=stage==='review'?['qa','security','reviewer']:stage==='brief'?['analyst']:stage==='plan'?['architect']:[s.tasks[s.index].role||'developer'];

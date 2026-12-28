@@ -52,11 +52,15 @@ export function connect(root, name) {
 
 export function packet(s, stale = false) {
   const phase = stages[s.stage];
-  const next = nextAction(s, stale, pendingPlan(s) ? 'Continue in your assistant with loopsail planning.' : phase.manual);
+  const evidence = assessment(s,stale);
+  const recovery = s.stage === 'ready' && evidence.issues.find(i => !i.advisory && i.task);
+  const fallback = recovery ? 'loopsail report   or   '+recovery.action
+    : pendingPlan(s) ? 'Continue in your assistant with loopsail planning.' : phase.manual;
+  const next = nextAction(s, stale, fallback);
   return {
     version: 1, revision: s.history.length, managed: !!s.managed, profile: s.profile, goal: s.goal, stack: s.stack, cycle: s.cycle,
     stage: s.stage, role: phase.role, instruction: phase.instruction, stale,
-    brief: s.brief, design: s.design, readiness:assessment(s,stale).readiness,
+    brief: s.brief, design: s.design, readiness:evidence.readiness, issues:evidence.issues,
     decisions:s.decisions ?? [], reviewProvider:s.reviewProvider,
     tasks: s.tasks.map(({id, title, done, acceptance, depends}) => ({id, title, done, acceptance, depends})),
     taskNumber: s.tasks.length ? s.index + 1 : 0,
@@ -96,6 +100,7 @@ export function handoff(p, root) {
   for (const decision of p.decisions ?? []) lines.push('', 'Decision: '+decision);
   for (const note of p.notes) lines.push('', (note.question ? note.question + '\n' : '') + 'Note: ' + note.message);
   if (p.stage === 'ready') lines.push('', 'Evidence: '+p.readiness+' | Run loopsail gate before release review.');
+  for (const issue of p.issues ?? []) lines.push(issue.reason+' '+issue.action);
   if (p.blocker) lines.push('', 'Question: ' + p.blocker);
   if (p.stale) lines.push('', 'Files changed after the checks. Reopen this task before accepting it.');
   lines.push('', interactive ? gold('Next')+'  '+bold(p.next) : 'Next: ' + p.next);

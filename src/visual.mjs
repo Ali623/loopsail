@@ -26,8 +26,9 @@ export function dashboard(s,stale){
     '<p>'+escape(s.stack)+' · '+s.tasks.filter(t=>t.done).length+' of '+s.tasks.length+' tasks accepted · '+s.tasks.reduce((n,t)=>n+t.fixes,0)+' repairs</p>'+
     (s.blocker?'<b>Needs input · '+escape(s.blocker)+'</b>':'')+
     s.tasks.map((t,i)=>'<section><article><strong>'+escape(t.title)+'</strong><em>'+(t.done?'Accepted':s.index===i?'Current':'Waiting')+'</em></article><p>'+escape(t.acceptance)+'</p><small>'+escape(t.review||t.work)+'</small></section>').join('')+
-    '<section><h2>Requirements</h2><b>'+escape(evidence.readiness)+'</b><ol>'+
-    evidence.criteria.map(c=>'<li>'+escape(c.text)+'<br><small>'+
+    '<section><h2>Requirements</h2><b>'+escape(evidence.readiness)+'</b><ul>'+
+    evidence.issues.map(i=>'<li>'+escape(i.reason)+' <code>'+escape(i.action)+'</code></li>').join('')+
+    '</ul><ol>'+evidence.criteria.map(c=>'<li>'+escape(c.text)+'<br><small>'+
       (c.observations.map(o=>escape(o.task+' | '+o.detail)).join('<br>')||'No linked evidence')+
       '</small></li>').join('')+'</ol></section>'+
     '<section><h2>Evidence</h2>'+s.history.filter(e=>e.results||/failed|passed|accepted|fixed|paused/.test(e.type)).map(e=>'<article><div><b>'+escape(e.type)+'</b><br>'+escape(e.text)+'<br><small>'+escape(e.results?.map(x=>x.command+' ('+x.reason+')').join(', '))+'</small></div><small>'+escape(e.at.slice(11,19))+' UTC</small></article>').join('')+'</section><small>Local snapshot. Review for private information before sharing. Generated '+new Date().toISOString()+'</small>');

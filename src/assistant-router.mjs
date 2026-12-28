@@ -1,3 +1,4 @@
+import {assessment} from './evidence.mjs';
 import {actions,available,runWindow} from './actions.mjs';
 import {recommendations} from './recommendations.mjs';
 import {ensure} from './util.mjs';
@@ -5,6 +6,11 @@ import {ensure} from './util.mjs';
 // Resolve only a fixed action name. Never execute a caller-supplied command.
 export function route(s,stale,action='status',prefix,from) {
   const valid=available(s,stale);
+  const issues=s?.tasks ? assessment(s,stale).issues : [];
+  if (s?.stage==='ready' && !stale && !s.blocker && issues.some(i=>!i.advisory)) {
+    valid.splice(valid.indexOf('report'),1);
+    valid.unshift('report');
+  }
   const recommended=valid[0];
   const suggestions=recommendations(valid,prefix);
   const batch=['story','auto'].includes(action);
@@ -15,6 +21,7 @@ export function route(s,stale,action='status',prefix,from) {
   ensure((from!==undefined && window?.stopped) || valid.includes(action),
     'Action unavailable at '+(s?.stage??'start')+'.'+why+' Try '+suggestions[0].command+'.');
   return {
+    issues,
     window, action, description:actions[action], recommended, valid, suggestions,
     revision:s?.history.length??0, stage:s?.stage??'new',
     readOnly:['next','status','help','report'].includes(action)

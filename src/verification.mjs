@@ -1,3 +1,5 @@
+import {requiresIsolation} from './execution.mjs';
+import {testManifest} from './manifests.mjs';
 import {checkBaseline} from './protection.mjs';
 import {checks} from './process.mjs';
 import {confinedChecks} from './managed.mjs';
@@ -14,10 +16,11 @@ export async function verify(store, state, timeout, log) {
   guard(state, fingerprint(root));
   checkBaseline(root,state);
   if (!state.checks.length)
-    throw new Stop('Manual evidence only. Reopen and add a trusted verification command with loopsail check --check.');
-  const runs = state.managed ? await confinedChecks(root,state.checks,timeout)
+    throw new Stop('Manual evidence only. Preview loopsail reopen --task T1 and add a trusted verification command with loopsail check --check.');
+  const runs = requiresIsolation(state) ? await confinedChecks(root,state.checks,timeout)
     : await checks(root,state.checks,timeout,log);
   checkBaseline(root,state);
+  const manifest = runs.every(r=>r.passed) ? testManifest(root,state) : undefined;
   const revision = fingerprint(root);
   const bad = runs.find(r => !r.passed);
   if (bad) {
@@ -27,7 +30,7 @@ export async function verify(store, state, timeout, log) {
     throw new Stop('Verification failed. '+bad.reason+' '+bad.output);
   }
   guard(state,revision);
-  state.verification = {fingerprint:revision, results:runs, manual:null};
+  state.verification = {fingerprint:revision, results:runs, manual:null, manifest};
   record(state,'verified','Re-ran configured commands.',{results:runs});
   store.save(state);
   return runs;
@@ -42,7 +45,7 @@ async function findings(input) {
   return JSON.parse(text);
 }
 
-export async function inspectGate(store,value) {
+export async function inspectGate(store,value,strict=false) {
   ensure(!value || value==='-','Pipe a JSON findings report into loopsail gate -');
   // Never wait on an external producer while holding the workflow lock.
   const report = value ? await findings(process.stdin) : undefined;
@@ -51,7 +54,7 @@ export async function inspectGate(store,value) {
     ensure(!read(root,'transaction.json')?.active,'Recover interrupted work first.');
     checkBaseline(root,state);
     const before = fingerprint(root);
-    const result = gate(state,scan(root));
+    const result = gate(state,scan(root),strict);
     ensure(before === result.revision,'Files changed during inspection. Retry loopsail gate.');
     return value ? extendGate(result,report) : result;
   });

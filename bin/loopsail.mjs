@@ -12,7 +12,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { ensure, Stop, argv, count, string, display, fingerprint } from '../src/util.mjs';
 import { Store, workflowDir } from '../src/store.mjs';
-import { create, record, result, answer, confirmation, guard, reopen, newCycle } from '../src/workflow.mjs';
+import { create, record, result, answer, confirmation, guard, reopen, recheckTasks, newCycle } from '../src/workflow.mjs';
 import { setup } from '../src/setup.mjs';
 import { detect } from '../src/stack.mjs';
 import { agreement, connect, handoff, packet, prompt, report, status } from '../src/context.mjs';
@@ -35,8 +35,10 @@ const help = `LoopSail | A workflow for building software in any language
   loopsail clean | rescue | audit Inspect the project without editing it
   loopsail changes [--yes]       Compare or save a hash baseline. Filter with --scope
   loopsail decision "Text"       Save a project decision for future handoffs
+  loopsail execution host        Preview switching a new managed feature to host checks
+  loopsail reopen --task T1      Preview rechecking T1 and all later tasks
   loopsail protect              Inspect independent test changes before approval
-  loopsail gate [-]              Inspect evidence and findings, optionally from stdin
+  loopsail gate [-] [--strict]   Inspect evidence and findings. Strict requires test case IDs
   loopsail restore-stage NAME    Preview previous local snapshot. --yes selects it
   loopsail context --scope PATH   List nearby dependencies. --yes saves a private index
   loopsail context --json         Source inventory, exclusions and fingerprints
@@ -93,7 +95,7 @@ Exit 0 = success, 1 = blocked or failed check, 2 = invalid input or setup.`;
 
 const str = { type: 'string' }, flag = { type: 'boolean' }, many = { type: 'string', multiple: true };
 const options = {
-  focus:many,source:flag,refresh:flag,'max-bytes':str,from:str,revision:str,questionnaire:flag,team:str,kind:str,type:str,mode:str,repos:str,architecture:str,theme:str,data:str,login:str,
+  strict:flag,focus:many,source:flag,refresh:flag,'max-bytes':str,from:str,revision:str,questionnaire:flag,team:str,kind:str,type:str,mode:str,repos:str,architecture:str,theme:str,data:str,login:str,
   hosting:str,review:str,ops:str,features:str,budget:str,scope:many,id:str,owner:str,path:str,
   contract:str,worker:str,yes:flag,apply:flag,'dry-run':flag,
   project: { ...str, short: 'C' }, help: { ...flag, short: 'h' }, version: flag,
@@ -240,6 +242,7 @@ async function main() {
       if (opts.json) return json({...s, stale:p.stale, evidence});
       log(report(s,p.stale));
       log('Readiness | '+evidence.readiness);
+      for (const issue of evidence.issues) log(issue.reason+' '+issue.action);
       for (const c of evidence.criteria) {
         log(c.id+'. '+c.text);
         if (!c.observations.length) log('  No linked evidence');
@@ -286,6 +289,7 @@ async function main() {
       log(branchGuide(store.root,s));
       const evidence=assessment(s,false);
       log('Command results only. Evidence: '+evidence.readiness+'. Use loopsail gate before release review.');
+      for (const issue of evidence.issues) log(issue.reason+' '+issue.action);
       if (evidence.uncovered.length) log('Criteria without current test evidence: '+evidence.uncovered.join(', '));
       const prefix=assistant && assistantPrefix(root);
       return log('PASS | '+s.tasks.length+' tasks | '+runs.length+' automated checks.\nNext: '+(prefix||'loopsail')+' report');
@@ -334,11 +338,21 @@ async function main() {
         break;
       case 'new':
         newCycle(s, value);
-        delete s.profile; delete s.managed; delete s.planDetails; delete s.assistantPlanning;
-        if(assistant) { s.confirm=true; s.assistantPlanning=true; }
+        delete s.profile; delete s.planDetails; delete s.assistantPlanning;
+        if(assistant && !s.managed) { s.confirm=true; s.assistantPlanning=true; }
         if (opts['pause-plan']) s.confirm = true;
         break;
-      case 'reopen': reopen(s, 'Operator requested a fresh check and review.'); break;
+      case 'reopen': {
+        if (opts.task) {
+          ensure(opts.task.length === 1,'Select one starting task.');
+          const preview = recheckTasks(s,opts.task[0],opts);
+          if (preview) return json(preview);
+        } else {
+          ensure(!opts.yes,'Use --yes only with --task and --revision.');
+          reopen(s, 'Operator requested a fresh check and review.');
+        }
+        break;
+      }
       case 'check': {
         setChecks(s, opts);
         if (opts.manual !== undefined) {

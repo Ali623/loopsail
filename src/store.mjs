@@ -1,3 +1,4 @@
+import {requiresIsolation} from './execution.mjs';
 import {testBaseline} from './protection.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -39,7 +40,12 @@ export class Store {
   }
   load() {
     this.inspect();
-    return validate(JSON.parse(fs.readFileSync(this.state, 'utf8')));
+    const state = validate(JSON.parse(fs.readFileSync(this.state, 'utf8')));
+    if (requiresIsolation(state)) {
+      state.managed = true;
+      delete state.assistantPlanning;
+    }
+    return state;
   }
   save(s) {
     this.inspect();

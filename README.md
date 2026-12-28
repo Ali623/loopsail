@@ -144,6 +144,8 @@ loopsail done "Reviewed API validation" --criterion "1 POST with amount 0 return
 
 After final checks, use `loopsail verify` to rerun the configured commands. For a stricter release review, follow it with `loopsail gate`. The gate looks for implementation files and checks that every requirement links to a passing test command. LoopSail recognizes Node test summaries and a [portable results format](docs/WORKFLOW.md#check-limits). It can fail even when the commands pass, for example when a criterion has no linked observation.
 
+If a previous task needs new evidence, preview `loopsail reopen --task T1` at ready. Review the affected tasks before confirming. The gate checks for changed test files. Use [case-level checks](docs/WORKFLOW.md#optional-case-level-checks) with `loopsail gate --strict` to verify that linked test cases still pass.
+
 The offline recipes demonstrate repairs and verification. Their scripted reviews omit numbered observations, so expect a `checks-only` report. See [evidence and CI](docs/WORKFLOW.md#evidence-and-ci) for details.
 
 ## How it works

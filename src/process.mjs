@@ -76,9 +76,11 @@ export async function runChecks(commands, runCommand, log) {
     const run = await runCommand(cmd);
     const output = cleanOutput(run.stdout + '\n' + run.stderr);
     const reports = run.reports ?? [readResults(run.stdout), readResults(run.stderr)];
-    const failure = reports.find(r => r.failure)?.failure;
-    const passed = run.passed && !failure;
     const tests = reports.flatMap(r => r.summaries);
+    const ids = tests.flatMap(t => t.cases?.map(c => c.id) ?? []);
+    const failure = reports.find(r => r.failure)?.failure ||
+      (new Set(ids).size !== ids.length ? 'duplicate test case ID' : '');
+    const passed = run.passed && !failure;
     results.push({ command, argv:[...cmd], tests, passed,
       reason:run.passed && failure ? failure : run.reason,
       durationMs:run.durationMs, output:passed ? '' : output });

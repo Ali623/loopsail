@@ -98,6 +98,7 @@ export function newCycle(s, goal) {
   const next = create(goal, s.stack, s.checks, s.confirm);
   const { history, archives, ...snapshot } = s;
   Object.assign(s, next, { history, archives: [...archives, snapshot], cycle: s.cycle + 1 });
+  delete s.testManifests;
   delete s.reviewProvider;
   record(s, 'started', s.goal);
 }
@@ -174,6 +175,7 @@ export function result(s, response, actor = 'operator') {
         return {criterion:id, detail:string(entry.detail,'Evidence',2000),
           ...observation(s.verification,id,entry.check)};
       });
+      task.testManifest = s.verification?.manifest;
       task.reviewChecks = s.verification?.results.map(r => r.command) ?? [];
       record(s, 'accepted', summary, { actor });
       task.review = summary;
@@ -182,8 +184,11 @@ export function result(s, response, actor = 'operator') {
       if (s.index + 1 < s.tasks.length) {
         s.index++;
         s.verification = null;
-        s.stage = 'build';
-      } else s.stage = 'final';
+        s.stage = s.rechecking ? 'check' : 'build';
+      } else {
+        delete s.rechecking;
+        s.stage = 'final';
+      }
       return;
     }
   }
@@ -231,10 +236,39 @@ export function confirmation(s, feedback) {
   }
 }
 
+export function recheckTasks(s, id, options) {
+  ensure(s.stage === 'ready', 'Targeted rechecking requires a completed cycle.');
+  const index = s.tasks.findIndex(task => task.id === id);
+  ensure(index >= 0, 'Unknown task. Inspect loopsail report.');
+  const revision = s.history.length;
+  const affected = s.tasks.slice(index);
+  if (!options.yes) return {
+    revision, tasks:affected.map(t => ({id:t.id,title:t.title})),
+    confirm:'loopsail reopen --task '+id+' --yes --revision '+revision
+  };
+  ensure(options.revision === String(revision), 'Preview the affected tasks with loopsail reopen --task '+id+' first.');
+  s.index = index;
+  s.rechecking = true;
+  reopen(s, 'Owner requested renewed checks and review from '+id+'.');
+  for (const task of affected.slice(1)) clearReview(s,task);
+}
+
+function clearReview(s,task) {
+  if (task.review || task.reviewChecks || task.evidence) {
+    const {id,review,reviewChecks,evidence,testManifest} = task;
+    record(s,'review-superseded','Previous review for '+id,{task:Number(id.slice(1)),id,review,reviewChecks,evidence,testManifest});
+  }
+  task.done = false;
+  task.review = '';
+  delete task.reviewChecks;
+  delete task.evidence;
+  delete task.testManifest;
+}
+
 export function reopen(s, why) {
   ensure(['ready', 'final', 'review'].includes(s.stage), 'Reopen an accepted or tested change.');
   record(s, 'reopened', string(why, 'Reason'));
-  s.tasks[s.index].done = false;
+  clearReview(s,s.tasks[s.index]);
   s.verification = null;
   s.blocker = null;
   s.stage = 'check';

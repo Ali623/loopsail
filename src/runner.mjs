@@ -1,3 +1,5 @@
+import {requireHost} from './execution.mjs';
+import {testManifest} from './manifests.mjs';
 import {checkBaseline} from './protection.mjs';
 import { ensure, Stop, fingerprint } from './util.mjs';
 import { ask, checks } from './process.mjs';
@@ -6,22 +8,26 @@ import { checked, guard, record, result } from './workflow.mjs';
 
 export async function testStage(root, state, timeout, log, manual) {
   ensure(['check','final'].includes(state.stage), 'No check is due. Run loopsail next.');
+  requireHost(state);
   checkBaseline(root,state);
   const before = fingerprint(root);
   guard(state, before);
   const runs = manual ? [] : await checks(root, state.checks, timeout, log);
   checkBaseline(root,state);
+  const manifest = !manual && runs.every(r => r.passed) ? testManifest(root,state) : undefined;
   const after = fingerprint(root);
   if (before !== after && runs.every(r => r.passed)) {
     if (state.stage === 'check') throw new Stop('Files changed during checks. Inspect the changes and repeat loopsail check.');
     throw new Stop('Files changed during final checks. Run loopsail reopen and review the changes.');
   }
   checked(state, runs, after, manual ?? null);
+  if (manifest) state.verification.manifest = manifest;
   if (state.stage === 'fix') log('Check failed. ' + state.feedback.message);
 }
 
 // Persist one transition at a time. Never interpret agent text as a command.
 export async function auto(store, s, config) {
+  requireHost(s);
   const { agent, reviewer, maxSteps, maxFixes, timeout, log } = config;
   function pause(reason) {
     record(s, 'paused', reason);

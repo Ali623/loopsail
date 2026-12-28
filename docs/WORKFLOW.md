@@ -25,6 +25,8 @@ Commands operate in the current folder. Use `loopsail -C "path to project" next`
 | Inspect history | `loopsail report` or `loopsail report --json` |
 | Verify completed work | `loopsail verify` |
 | Recheck changed files | `loopsail reopen` at review, final or ready, then `loopsail check` |
+| Preview rechecking earlier work | `loopsail reopen --task T1` at ready |
+| Require identified passing test cases | `loopsail gate --strict` |
 | Start another goal in the same project | `loopsail new "Next improvement"` when ready |
 
 ## Work in your project folder
@@ -61,6 +63,12 @@ The runner uses a fresh process for every agent action. Roles inherit the chosen
 - If the agent needs information, use `loopsail answer`. If the plan needs confirmation, use `loopsail approve` or `loopsail revise`. Resume with `loopsail run --scope src` or a driver.
 - On interruption, inspect the working tree for partial edits before retrying. If a stale writer lock remains, check that the recorded process is gone and no runner is active before removing only `.loopsail/writer.lock`.
 - A nonzero check exit is a failure, even if an agent claims success. A zero exit carries only the guarantees of that check. Configure your test runner to fail on missing tests if that matters.
+
+### Execution across features
+
+After a managed run, `loopsail new` keeps checks isolated. Choose the provider or worker and write scopes again when you run the next feature. A configured provider remains available. Host checks, trusted drivers, cleanup writes and rescue commands with checks are blocked while managed. Read-only rescue is still available.
+
+Only the operator should change this boundary. At the brief stage before planning, inspect `loopsail execution host`. Review the discarded commands and account permissions. If you want host execution, use the displayed confirmation with its exact revision. This clears inherited commands. Supply fresh trusted commands when checks are due. Earlier projects that inherited commands from a managed cycle may also require isolation.
 
 ## Choosing checks
 
@@ -179,7 +187,15 @@ loopsail verify
 loopsail gate
 ```
 
-JSON review responses may include `"evidence":[{"criterion":1,"detail":"Save test persisted the record across restart"}]`. Review observations are claims. In `loopsail report --json`, each observation includes the commands that ran before that task review. Each observation also records the selected test command and checked revision when linked. When exactly one test command supports the criterion, LoopSail selects it automatically. For multiple matches use `--criterion "1@2 Save test passed"` or include `"check":2` in the evidence item to select the second configured command for criterion 1. Both numbers start at 1. A new review replaces that task's links. Older records without links still load. For a completed project, `loopsail reopen` reopens only the last task. Check it, review the outcomes again and complete final checks. This cannot populate missing automated review records on earlier tasks.
+JSON review responses may include `"evidence":[{"criterion":1,"detail":"Save test persisted the record across restart"}]`. Review observations are claims. In `loopsail report --json`, each observation includes the commands that ran before that task review. Each observation also records the selected test command and checked revision when linked. When exactly one test command supports the criterion, LoopSail selects it automatically. For multiple matches use `--criterion "1@2 Save test passed"` or include `"check":2` in the evidence item to select the second configured command for criterion 1. Both numbers start at 1. A new review replaces that task's links. Older records without links still load. Bare `loopsail reopen` revisits the current task.
+
+### Repair evidence for earlier tasks
+
+At ready, run `loopsail report` and find the earliest affected task. For example, run `loopsail reopen --task T1` to preview all tasks from T1 onward. Inspect the list and run the printed confirmation with its revision. If it is stale, preview again. Previous reviews remain in history. Earlier approvals, repair counts and trusted commands are retained.
+
+For a previously manual Node project, authorize a trusted check such as `loopsail check --check "node --test"`. Review the result and link the appropriate criteria. Follow `loopsail next` for each later task. They resume at checks, with repairs only as needed. Finish final checks, verify and run the gate. Managed projects continue through `loopsail run`.
+
+Each automated review records the eligible test paths and hashes plus the independent test baseline. The gate blocks approval if a previously reviewed test file was edited, renamed, removed or excluded. Adding a separate file is fine. Adding tests inside an existing file can require another review. The inventory uses filename conventions and excludes private, generated, large and binary inputs. Older reviews without inventories receive a command-only advisory. Inspect the structured `issues` in gate output or `evidence.issues` in the JSON report.
 
 Use `loopsail report --json` to inspect `evidence.readiness` and `evidence.missing`. The latter lists criterion numbers without observations on accepted tasks. `evidence.uncovered` includes observations without a matching passing final test. Keys such as `C1-R2` identify the cycle and brief position. Recheck numbering after revising a plan.
 
@@ -205,6 +221,20 @@ LOOPSAIL_TESTS {"total":3,"passed":2,"failed":0,"skipped":1,"criteria":[1,2]}
 ```
 
 Total must equal passed plus failed plus skipped. Count pending cases as skipped. Include only demonstrated brief criterion numbers. Omit criteria for a suite with no explicit mapping. A failing command, malformed structured summary, reported failure or recognized suite without a pass stops the check. Limit each summary to 8,192 characters and each stream to 100 summaries. Unrecognized output can still indicate a successful build or lint command. It cannot provide a test link for the gate.
+
+### Optional case-level checks
+
+Run `loopsail gate --strict` to require at least one identified test link for each criterion. All previously linked cases must still pass for that criterion under one matching command. Missing, skipped, reassigned or ambiguous cases block the strict gate. Ordinary aggregate summaries continue to work with the default gate.
+
+A trusted runner can emit a case summary in place of its aggregate summary.
+
+```text
+LOOPSAIL_TESTS {"version":2,"cases":[{"id":"sum.positive","status":"passed","criteria":[1]}]}
+```
+
+Use up to 100 cases per line within the same 8,192 character limit. IDs must be unique within the command. Use 1 to 120 ASCII letters, numbers, dots, underscores, slashes or hyphens. Status is passed, failed or skipped. Use a list of distinct criterion numbers from 1 to 30. A case with no links uses an empty list. Counts come from the case outcomes.
+
+For Node, copy the packaged [reporter](../examples/node-reporter.mjs) to your project as `reporter.mjs`. Give tests stable names such as `R1 sum.positive` and `R2 sum.negative`. Run `node --test --test-reporter=./reporter.mjs` as a trusted check from the first review. Only matching names contribute case evidence. Check failures still stop the command. Keep independent tests in CI because the runner supplies these claims.
 
 ### Independent tests and recovery
 

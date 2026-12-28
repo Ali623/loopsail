@@ -1,14 +1,16 @@
 # LoopSail engineering status
 
+Read [the engineering handoff](HANDOFF.md) for completed work, validation limits and the next step before resuming the [reliability plan](WORKFLOW_RELIABILITY_PLAN.md).
+
 This file supersedes the earlier concept roadmap for this checkout. The command reference describes the implemented behavior.
 
 | Capability | Delivered here | Still needs validation or development |
 |---|---|---|
 | Installation | One assistant chooser, detector, managed instruction files, role manifest, switch and uninstall | Live discovery across clients, public registry publication |
 | Onboarding | First-run flowchart, planning skills for Claude Code, Codex and Copilot CLI, Gemini CLI and OpenCode commands, Aider ask mode, validated brief and story submissions, offline questionnaires and revision-checked owner approval in command-capable assistant sessions | Live skill discovery and plan quality across clients, personalized visual generation and stack compatibility |
-| Execution | Guided actions, provider-specific dashboards, revision checks, bounded story and auto instructions, manual tasks, real checks, regression command retention after acceptance, command-linked review observations, protected test baselines, optional final reviewer, review repair loops, checkpoints, journaled file and workflow commits, isolated worker fixture | Live Claude and Codex calls, other native workers, broader OS isolation and dependency support |
+| Execution | Guided actions, provider-specific dashboards, revision checks, bounded story and auto instructions, manual tasks, real checks, managed execution continuity, targeted task rechecks, regression command retention after acceptance, command-linked review observations, protected test baselines, optional final reviewer, review repair loops, checkpoints, journaled file and workflow commits, isolated worker fixture | Live Claude and Codex calls, other native workers, broader OS isolation and dependency support |
 | Context | Index eligible files incrementally, follow local import hints within byte limits, focus managed roles while checking all eligible files, prune unrelated subtrees in scoped comparisons, retain project decisions, detect stale results, stop on input limits | Broader language resolution, large-repository summaries and managed workspace performance measurements |
-| Quality | Clean preview and whitespace repair, Rescue baseline, narrow credential audit, streamed Node and portable test summaries, evidence gate and static blockers | Reliable test counts across runners, independently verified criterion coverage, semantic refactoring, dependency and licence tooling, general security assessment |
+| Quality | Clean preview and whitespace repair, Rescue baseline, narrow credential audit, reviewed test manifests, streamed Node and portable test summaries, optional case identity gate, evidence gate and static blockers | Reliable test counts across runners, independently verified criterion coverage, semantic refactoring, dependency and licence tooling, general security assessment |
 | Full stack | Ledger frontend, API, local component snapshots and previous snapshot selection, local health observations | Durable production services, authenticated cloud deployments, migration and rollback automation |
 | Team | Feature branch guidance, local Git claims and worktrees, plan export, workspace revision and contract labels | Authenticated distributed scheduling, remote synchronization, merge and API compatibility gates |
 | Ecosystem | Driver and worker protocols, revision-bound external findings, local reports, browser smoke job and scripted timings | Full plugin SDK, virtual users, background monitoring, comparative benchmarks |

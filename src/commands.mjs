@@ -1,3 +1,4 @@
+import {hostSwitch,requireHost} from './execution.mjs';
 import {focus} from './focus.mjs';
 import {protect,checkBaseline} from './protection.mjs';
 import {inspectGate} from './verification.mjs';
@@ -23,8 +24,8 @@ import {record,reopen} from './workflow.mjs';
 
 export const routes={
  install:['agent','yes','dry-run'],configure:['agent','yes','dry-run'],uninstall:['yes','dry-run'],doctor:['json'],
- planning:[],start:['questionnaire','team','kind','type','mode','repos','architecture','theme','data','login','hosting','review','ops','features','budget','stack','check'],
- preview:[],decision:[],protect:['yes','revision'],gate:[],changes:['scope','yes'],context:['json','scope','max-bytes','source','yes','refresh'],clean:['json','apply','yes','check','timeout'],audit:['json'],rescue:['json','check','timeout'],dashboard:[],
+ execution:['yes','revision'],planning:[],start:['questionnaire','team','kind','type','mode','repos','architecture','theme','data','login','hosting','review','ops','features','budget','stack','check'],
+ preview:[],decision:[],protect:['yes','revision'],gate:['strict'],changes:['scope','yes'],context:['json','scope','max-bytes','source','yes','refresh'],clean:['json','apply','yes','check','timeout'],audit:['json'],rescue:['json','check','timeout'],dashboard:[],
  create:[],benchmark:['json'],recover:['yes'],rollback:['yes'],apply:['scope','yes'],run:['focus','max-bytes','agent','reviewer','worker','scope','check','max-fixes','max-steps','timeout'],
  monitor:[],team:['id','owner'],workspace:['path','id','contract'],deploy:['yes'],'restore-stage':['yes'],share:[],alert:[],plan:[],review:[],sync:[],unlock:['yes']
 };
@@ -34,7 +35,7 @@ export const allowed = { ...routes,
   auto: ['agent','driver','reviewer','review-driver','max-steps','max-fixes','timeout','check'],
   new: ['pause-plan'], done: ['criterion','task',...guidedOptions], check: ['check','manual','timeout',...guidedOptions], verify: ['timeout','revision'],
   assistant: ['json','from'], demo: ['lang'], next: ['json'], handoff: ['json'], status: ['json'], report: ['json'], detect: ['json'],
-  prompt: [], instructions: [], connect: [], note: [], answer: ['revision'], approve: ['revision'], revise: ['revision'], reopen: ['revision'], fix: guidedOptions, submit: [],
+  prompt: [], instructions: [], connect: [], note: [], answer: ['revision'], approve: ['revision'], revise: ['revision'], reopen: ['revision','task','yes'], fix: guidedOptions, submit: [],
 };
 
 const out=obj=>console.log(JSON.stringify(obj,null,2));
@@ -84,11 +85,13 @@ export async function extended(root,cmd,value,extra,o){
     return console.log(tree.files.length+' text files read · '+tree.bytes+' bytes · '+tree.omitted.length+' exclusions · '+tree.issues.length+' warnings\n'+tree.revision+'\n'+tree.files.map(f=>f.path).join('\n'));
   }
   if(['clean','audit','rescue'].includes(cmd)){
+    if(o.apply || (cmd==='rescue' && o.check)) {
+      const project=new Store(root);
+      if(project.present())requireHost(project.load());
+    }
     if(o.apply){
       ensure(o.yes&&o.check?.length,'Review clean first. To apply whitespace changes provide --yes and --check "trusted command".');
       ensure(!read(root,'transaction.json')?.active,'Recover interrupted work first.');
-      const project=new Store(root);
-      if(project.present())ensure(!project.load().managed,'Use a separate reviewed copy for host cleanup checks on managed projects.');
       const commands=o.check.map(argv);
       const verify=async()=> (await checks(root,commands,timeout,console.log)).every(r=>r.passed);
       ensure(await verify(),'Baseline failed. No cleanup applied.');
@@ -111,6 +114,10 @@ export async function extended(root,cmd,value,extra,o){
     return o.json?out(doc):console.log(displayScan(doc));
   }
   const store=new Store(root);
+  if(cmd==='execution'){
+    ensure(value==='host','Use loopsail execution host to preview the switch.');
+    return store.write(s=>out(hostSwitch(store,s,o)));
+  }
   if(cmd==='protect')return store.write(s=>out(protect(store,s,o)));
   if(cmd==='planning') return out(await planning(store,value));
   if(cmd==='unlock'){
@@ -215,7 +222,7 @@ export async function extended(root,cmd,value,extra,o){
     return out(s.decisions);
   });
   if(cmd==='gate') {
-    const result=await inspectGate(store,value);
+    const result=await inspectGate(store,value,o.strict);
     if(!result.passed)process.exitCode=1;
     return out(result);
   }
