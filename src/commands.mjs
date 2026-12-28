@@ -1,3 +1,9 @@
+import {hostSwitch,requireHost} from './execution.mjs';
+import {focus} from './focus.mjs';
+import {protect,checkBaseline} from './protection.mjs';
+import {inspectGate} from './verification.mjs';
+import {changes} from './changes.mjs';
+import {preserveRegressionChecks} from './workflow.mjs';
 import {planning,pendingPlan} from './planning.mjs';
 import {branchGuide} from './branch.mjs';
 import fs from 'node:fs';
@@ -8,7 +14,7 @@ import {Store} from './store.mjs';
 import {install,diagnostics,read,page} from './project.mjs';
 import {onboard} from './onboard.mjs';
 import {preview,dashboard} from './visual.mjs';
-import {stage,team,workspace,share} from './team.mjs';
+import {restoreStage,stage,team,workspace,share} from './team.mjs';
 import {scan,displayScan} from './quality.mjs';
 import {inventory,recover,applyFiles} from './guard.mjs';
 import {managed,managedWorker} from './managed.mjs';
@@ -18,10 +24,10 @@ import {record,reopen} from './workflow.mjs';
 
 export const routes={
  install:['agent','yes','dry-run'],configure:['agent','yes','dry-run'],uninstall:['yes','dry-run'],doctor:['json'],
- planning:[],start:['questionnaire','team','kind','type','mode','repos','architecture','theme','data','login','hosting','review','ops','features','budget','stack','check'],
- preview:[],context:['json'],clean:['json','apply','yes','check','timeout'],audit:['json'],rescue:['json','check','timeout'],dashboard:[],
- create:[],benchmark:['json'],recover:['yes'],rollback:['yes'],apply:['scope','yes'],run:['agent','worker','scope','check','max-fixes','max-steps','timeout'],
- monitor:[],team:['id','owner'],workspace:['path','id','contract'],deploy:['yes'],share:[],alert:[],plan:[],review:[],sync:[],unlock:['yes']
+ execution:['yes','revision'],planning:[],start:['questionnaire','team','kind','type','mode','repos','architecture','theme','data','login','hosting','review','ops','features','budget','stack','check'],
+ preview:[],decision:[],protect:['yes','revision'],gate:['strict'],changes:['scope','yes'],context:['json','scope','max-bytes','source','yes','refresh'],clean:['json','apply','yes','check','timeout'],audit:['json'],rescue:['json','check','timeout'],dashboard:[],
+ create:[],benchmark:['json'],recover:['yes'],rollback:['yes'],apply:['scope','yes'],run:['focus','max-bytes','agent','reviewer','worker','scope','check','max-fixes','max-steps','timeout'],
+ monitor:[],team:['id','owner'],workspace:['path','id','contract'],deploy:['yes'],'restore-stage':['yes'],share:[],alert:[],plan:[],review:[],sync:[],unlock:['yes']
 };
 const guidedOptions=['revision','mode','from'];
 export const allowed = { ...routes,
@@ -29,7 +35,7 @@ export const allowed = { ...routes,
   auto: ['agent','driver','reviewer','review-driver','max-steps','max-fixes','timeout','check'],
   new: ['pause-plan'], done: ['criterion','task',...guidedOptions], check: ['check','manual','timeout',...guidedOptions], verify: ['timeout','revision'],
   assistant: ['json','from'], demo: ['lang'], next: ['json'], handoff: ['json'], status: ['json'], report: ['json'], detect: ['json'],
-  prompt: [], instructions: [], connect: [], note: [], answer: ['revision'], approve: ['revision'], revise: ['revision'], reopen: ['revision'], fix: guidedOptions, submit: [],
+  prompt: [], instructions: [], connect: [], note: [], answer: ['revision'], approve: ['revision'], revise: ['revision'], reopen: ['revision','task','yes'], fix: guidedOptions, submit: [],
 };
 
 const out=obj=>console.log(JSON.stringify(obj,null,2));
@@ -61,17 +67,31 @@ export async function extended(root,cmd,value,extra,o){
   if(cmd==='doctor')return out(diagnostics(root));
   if(cmd==='team')return out(team(root,value,o));
   if(cmd==='workspace'||cmd==='sync')return out(workspace(root,cmd==='sync'?'status':value,o));
+  if(cmd==='changes')return out(changes(root,o.scope,o.yes));
   if(cmd==='context'){
+    if(o.scope || o.source || o.yes || o.refresh || o['max-bytes']!==undefined){
+      ensure(!o.source || o.json,'Source output requires --scope PATH --source --json.');
+      const view=focus(root,o);
+      if(o.json)return out(view);
+      console.log('Focused context | '+view.bytes+' of '+view.limit+' bytes | '+view.files.length+' files');
+      for(const file of view.files)console.log(file.path+(file.via?' (from '+file.via+')':''));
+      console.log('Omitted by limits: '+view.omitted+' | Unresolved imports: '+view.unresolved+
+        ' | Excluded entries: '+view.excluded);
+      return console.log('Scanned: '+view.index.scanned+' | Reused: '+view.index.reused+
+        (view.index.saved?' | Index saved':''));
+    }
     const tree=inventory(root);
     if(o.json)return out(tree);
     return console.log(tree.files.length+' text files read · '+tree.bytes+' bytes · '+tree.omitted.length+' exclusions · '+tree.issues.length+' warnings\n'+tree.revision+'\n'+tree.files.map(f=>f.path).join('\n'));
   }
   if(['clean','audit','rescue'].includes(cmd)){
+    if(o.apply || (cmd==='rescue' && o.check)) {
+      const project=new Store(root);
+      if(project.present())requireHost(project.load());
+    }
     if(o.apply){
       ensure(o.yes&&o.check?.length,'Review clean first. To apply whitespace changes provide --yes and --check "trusted command".');
       ensure(!read(root,'transaction.json')?.active,'Recover interrupted work first.');
-      const project=new Store(root);
-      if(project.present())ensure(!project.load().managed,'Use a separate reviewed copy for host cleanup checks on managed projects.');
       const commands=o.check.map(argv);
       const verify=async()=> (await checks(root,commands,timeout,console.log)).every(r=>r.passed);
       ensure(await verify(),'Baseline failed. No cleanup applied.');
@@ -94,6 +114,11 @@ export async function extended(root,cmd,value,extra,o){
     return o.json?out(doc):console.log(displayScan(doc));
   }
   const store=new Store(root);
+  if(cmd==='execution'){
+    ensure(value==='host','Use loopsail execution host to preview the switch.');
+    return store.write(s=>out(hostSwitch(store,s,o)));
+  }
+  if(cmd==='protect')return store.write(s=>out(protect(store,s,o)));
   if(cmd==='planning') return out(await planning(store,value));
   if(cmd==='unlock'){
     const st=fs.lstatSync(store.lock);
@@ -128,11 +153,11 @@ export async function extended(root,cmd,value,extra,o){
     return console.log('Healthy '+value);
   }
   if(['rollback','recover','apply'].includes(cmd)){
-    function change(){
+    function change(commit){
       if(cmd==='apply'){
         ensure(value,'Supply a JSON proposal with revision and files.');
         const doc=JSON.parse(fs.readFileSync(path.resolve(root,value),'utf8'));
-        const paths=applyFiles(root,doc,o.scope,doc.revision,!o.yes);
+        const paths=applyFiles(root,doc,o.scope,doc.revision,!o.yes,commit);
         return out({preview:!o.yes,paths,project:store.root,branchAdvice:branchGuide(store.root),
           next:o.yes?'Inspect the files in the project folder. For a build or repair, run loopsail done "Summary".':'Check the destination and branch, then repeat with --yes to write.'});
       }
@@ -141,28 +166,40 @@ export async function extended(root,cmd,value,extra,o){
     }
     if(!store.present())return change();
     return store.write(s=>{
-      change();
-      if(o.yes){
+      const commit=(paths,id)=>{
         if(['ready','review','final'].includes(s.stage))reopen(s,'Recheck after local restore or proposal.');
-        record(s,cmd,'Operator requested '+cmd);store.save(s);
-      }
+        if(id)s.appliedTransaction=id;
+        record(s,cmd,'Operator requested '+cmd,{paths});
+        store.save(s);
+      };
+      change(commit);
+      if(o.yes && cmd!=='apply')commit();
     });
   }
   if(cmd==='run'){
+    ensure(o.focus || o['max-bytes']===undefined,'Use --max-bytes with --focus PATH.');
     const chosen=read(root,'install.json',{}).provider;
     ensure(!chosen||!o.agent||chosen===o.agent,'Use loopsail configure to change provider.');
     ensure(!o.worker||!chosen||['manual','generic'].includes(chosen),'Use configure to select generic for a custom worker.');
     const provider=o.worker?'local':o.agent||chosen;
+    const reviewer=o.reviewer ? managedWorker(o.reviewer) : null;
     const worker=managedWorker(provider,o.worker?path.resolve(root,o.worker):null);
     return store.write(async s=>{
       ensure(!pendingPlan(s),'Finish assistant planning and approve first. See loopsail next.');
       if(o.check){
         ensure(!['ready','review','final'].includes(s.stage),'Reopen before changing checks.');
-        s.checks=o.check.map(argv);record(s,'checks-set',JSON.stringify(s.checks));
+        const proposed=o.check.map(argv);
+        preserveRegressionChecks(s,proposed);
+        s.checks=proposed;
+        record(s,'checks-set',JSON.stringify(s.checks));
       }
       console.log(branchGuide(store.root,{cycle:s.cycle}));
       console.log('Approved files are written here. Managed checks run in an isolated copy.');
-      await managed(store,s,{provider,scope:o.scope||[],worker,timeout,maxSteps:max(o,'max-steps',40,1,500),maxFixes:max(o,'max-fixes',3,0,30)});
+      await managed(store,s,{
+        focus:o.focus, maxBytes:o['max-bytes'],
+        provider, reviewer, reviewProvider:o.reviewer, scope:o.scope||[], worker, timeout,
+        maxSteps:max(o,'max-steps',40,1,500), maxFixes:max(o,'max-fixes',3,0,30)
+      });
       console.log('READY | See loopsail report');
       console.log(branchGuide(store.root,s));
     });
@@ -173,9 +210,28 @@ export async function extended(root,cmd,value,extra,o){
     if(!s.alerts.includes(value)){s.alerts.push(value);record(s,'alert',value);store.save(s);}
     return out(s.alerts);
   });
+  if(cmd==='decision')return store.write(s=>{
+    ensure(value?.trim() && value.length<=1000,'Give a project decision of 1 to 1000 characters.');
+    s.decisions??=[];
+    if(!s.decisions.includes(value.trim())){
+      ensure(s.decisions.length<30,'Decision limit reached. Record further details in project documentation.');
+      s.decisions.push(value.trim());
+      record(s,'decision',value.trim());
+      store.save(s);
+    }
+    return out(s.decisions);
+  });
+  if(cmd==='gate') {
+    const result=await inspectGate(store,value,o.strict);
+    if(!result.passed)process.exitCode=1;
+    return out(result);
+  }
+  if(cmd==='restore-stage'||cmd==='deploy')return store.write(current=>{
+    if(cmd==='deploy')checkBaseline(root,current);
+    return out(cmd==='deploy'?stage(store,current,value,o):restoreStage(store.root,value,o.yes));
+  });
   const s=store.load();
   if(cmd==='dashboard')return console.log('Open '+page(root,'report.html',dashboard(s,!!s.verification&&s.verification.fingerprint!==fingerprint(root))));
-  if(cmd==='deploy')return out(stage(store,s,value,o));
   if(cmd==='plan' && s.planDetails) return out({...share(s),brief:s.brief,stack:s.stack,details:s.planDetails});
   if(['share','plan'].includes(cmd))return out(share(s));
   if(cmd==='review')return out({stage:s.stage,task:s.tasks[s.index],lastCheck:s.verification,alerts:s.alerts,inspection:scan(root,'rescue')});

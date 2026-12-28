@@ -1,3 +1,4 @@
+import {adapter,managedLocation} from './adapters.mjs';
 import {assistantCommands,legacyCommands} from './assistant-commands.mjs';
 import {planningInstructions} from './planning.mjs';
 import {welcome} from './guide.mjs';
@@ -66,7 +67,7 @@ export function diagnostics(root) {
   const exe=locate(provider);
   const probe=exe && !/\.(cmd|bat)$/i.test(exe)?spawnSync(exe,['--version'],{encoding:'utf8',timeout:4000}):null;
   return {provider,executable:exe,probe:probe?.status===0?'passed':'unverified',authentication:'unknown',
-    mode:exe&&['claude','codex'].includes(provider)&&process.platform==='linux'&&exists('/usr/bin/bwrap')?'managed candidate, run checks before use':'manual or file handoff'};
+    mode:managedLocation(exe)&&adapter(provider)&&process.platform==='linux'&&exists('/usr/bin/bwrap')?'managed candidate, run checks before use':'manual or file handoff'};
 }
 const commandFiles=[...Object.values(assistantCommands),...Object.values(legacyCommands)].map(command=>command.file);
 function target(root,name,make=false) {

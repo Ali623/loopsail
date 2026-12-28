@@ -1,3 +1,4 @@
+import {observation} from './evidence.mjs';
 import { ensure, string, Stop, argv } from './util.mjs';
 
 export const stages = {
@@ -38,9 +39,9 @@ export const stages = {
     role: 'Reviewer',
     instruction: 'Read the actual implementation and tests. Review the current task against its acceptance criteria ' +
       'and earlier work. Look for regressions and missing edge cases. Do not edit files. ' +
-      'Return verdict "changes" with a concrete fix if anything blocks acceptance. Otherwise return "pass" with evidence.',
+      'Return verdict "changes" with a concrete fix if anything blocks acceptance. Otherwise return "pass" with evidence. Include evidence as an array of {criterion: 1, detail: "test and observation"} for brief criteria demonstrated, numbered from 1. When several test commands pass, include check (1-based command number).',
     example: { verdict: 'pass', summary: 'Evidence or precise requested changes' },
-    manual: 'loopsail done "Why it passes"   or   loopsail fix "What is still wrong"',
+    manual: 'loopsail done "Why it passes" --criterion "1 test and observation"   or   loopsail fix "What is still wrong"',
   },
   fix: {
     role: 'Developer',
@@ -97,14 +98,26 @@ export function newCycle(s, goal) {
   const next = create(goal, s.stack, s.checks, s.confirm);
   const { history, archives, ...snapshot } = s;
   Object.assign(s, next, { history, archives: [...archives, snapshot], cycle: s.cycle + 1 });
+  delete s.testManifests;
+  delete s.reviewProvider;
   record(s, 'started', s.goal);
 }
 
 export const taskRoles = ['designer','frontend','backend','developer','qa','operations'];
 
+export function dependencies(ids, index) {
+  if (ids === undefined) return index ? ['T'+index] : [];
+  ensure(Array.isArray(ids) && ids.length <= index && new Set(ids).size === ids.length &&
+    ids.every(id => typeof id === 'string' && /^T[1-9]\d*$/.test(id) && Number(id.slice(1)) <= index),
+    'List distinct earlier task IDs in depends. Put prerequisites before dependent tasks.');
+  return [...ids];
+}
+
 export function parseBrief(response) {
-  return { summary: string(response.summary, 'Summary'),
-    criteria: list(response.criteria, 'criteria', 30).map(c => string(c, 'Criterion', 1200)) };
+  const criteria = list(response.criteria, 'criteria', 30).map(c => string(c, 'Criterion', 1200));
+  ensure(new Set(criteria.map(c => c.toLowerCase().replace(/\s+/g,' '))).size === criteria.length,
+    'Combine duplicate criteria or describe distinct outcomes.');
+  return {summary:string(response.summary, 'Summary'), criteria};
 }
 
 export function result(s, response, actor = 'operator') {
@@ -126,7 +139,7 @@ export function result(s, response, actor = 'operator') {
     }
     case 'plan': {
       const tasks = list(response.tasks, 'tasks', 50).map((t,i) => ({
-        id: 'T'+(i+1), depends: i ? ['T'+i] : [],
+        id: 'T'+(i+1), depends: dependencies(t?.depends,i),
         role: taskRoles.includes(t?.role) ? t.role : 'developer',
         title: string(t?.title, 'Task title', 500), acceptance: string(t?.acceptance, 'Task acceptance', 2000),
         fixes: 0, done: false, work: '', review: '',
@@ -151,6 +164,19 @@ export function result(s, response, actor = 'operator') {
       ensure(['pass', 'changes'].includes(response.verdict), 'Review verdict must be pass or changes.');
       const summary = string(response.summary, 'Review');
       if (response.verdict === 'changes') return fail(s, 'review', summary, { actor });
+      const evidence = response.evidence ?? [];
+      ensure(Array.isArray(evidence) && evidence.length <= s.brief.criteria.length, 'Expected one evidence entry per covered criterion.');
+      const seen = new Set();
+      task.evidence = evidence.map(entry => {
+        const id = entry?.criterion;
+        ensure(Number.isInteger(id) && id > 0 && id <= s.brief.criteria.length && !seen.has(id),
+          'Use unique criterion numbers from the brief, starting at 1.');
+        seen.add(id);
+        return {criterion:id, detail:string(entry.detail,'Evidence',2000),
+          ...observation(s.verification,id,entry.check)};
+      });
+      task.testManifest = s.verification?.manifest;
+      task.reviewChecks = s.verification?.results.map(r => r.command) ?? [];
       record(s, 'accepted', summary, { actor });
       task.review = summary;
       task.done = true;
@@ -158,8 +184,11 @@ export function result(s, response, actor = 'operator') {
       if (s.index + 1 < s.tasks.length) {
         s.index++;
         s.verification = null;
-        s.stage = 'build';
-      } else s.stage = 'final';
+        s.stage = s.rechecking ? 'check' : 'build';
+      } else {
+        delete s.rechecking;
+        s.stage = 'final';
+      }
       return;
     }
   }
@@ -207,10 +236,39 @@ export function confirmation(s, feedback) {
   }
 }
 
+export function recheckTasks(s, id, options) {
+  ensure(s.stage === 'ready', 'Targeted rechecking requires a completed cycle.');
+  const index = s.tasks.findIndex(task => task.id === id);
+  ensure(index >= 0, 'Unknown task. Inspect loopsail report.');
+  const revision = s.history.length;
+  const affected = s.tasks.slice(index);
+  if (!options.yes) return {
+    revision, tasks:affected.map(t => ({id:t.id,title:t.title})),
+    confirm:'loopsail reopen --task '+id+' --yes --revision '+revision
+  };
+  ensure(options.revision === String(revision), 'Preview the affected tasks with loopsail reopen --task '+id+' first.');
+  s.index = index;
+  s.rechecking = true;
+  reopen(s, 'Owner requested renewed checks and review from '+id+'.');
+  for (const task of affected.slice(1)) clearReview(s,task);
+}
+
+function clearReview(s,task) {
+  if (task.review || task.reviewChecks || task.evidence) {
+    const {id,review,reviewChecks,evidence,testManifest} = task;
+    record(s,'review-superseded','Previous review for '+id,{task:Number(id.slice(1)),id,review,reviewChecks,evidence,testManifest});
+  }
+  task.done = false;
+  task.review = '';
+  delete task.reviewChecks;
+  delete task.evidence;
+  delete task.testManifest;
+}
+
 export function reopen(s, why) {
   ensure(['ready', 'final', 'review'].includes(s.stage), 'Reopen an accepted or tested change.');
   record(s, 'reopened', string(why, 'Reason'));
-  s.tasks[s.index].done = false;
+  clearReview(s,s.tasks[s.index]);
   s.verification = null;
   s.blocker = null;
   s.stage = 'check';
@@ -219,5 +277,13 @@ export function reopen(s, why) {
 export function guard(s, currentFingerprint) {
   if (['review','final','ready'].includes(s.stage) && s.verification?.fingerprint !== currentFingerprint) {
     throw new Stop('Files changed since the last check. Run loopsail reopen, then check and review again.');
+  }
+}
+
+export function preserveRegressionChecks(s, next) {
+  if (!s.tasks.some(t => t.done) && !s.history?.some(e => e.cycle===s.cycle && e.type==='accepted')) return;
+  for (const command of s.checks) {
+    ensure(next.some(c => JSON.stringify(c) === JSON.stringify(command)),
+      'Keep all earlier checks for regression coverage. Repeat --check for each command.');
   }
 }

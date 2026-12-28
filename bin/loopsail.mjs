@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+import {verify} from '../src/verification.mjs';
+import {preserveRegressionChecks} from '../src/workflow.mjs';
+import { assessment } from '../src/evidence.mjs';
 import { dashboardText } from '../src/presentation.mjs';
 import { route } from '../src/assistant-router.mjs';
 import { pendingPlan } from '../src/planning.mjs';
@@ -9,14 +12,13 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { ensure, Stop, argv, count, string, display, fingerprint } from '../src/util.mjs';
 import { Store, workflowDir } from '../src/store.mjs';
-import { create, record, result, answer, confirmation, guard, reopen, newCycle, checked } from '../src/workflow.mjs';
+import { create, record, result, answer, confirmation, guard, reopen, recheckTasks, newCycle } from '../src/workflow.mjs';
 import { setup } from '../src/setup.mjs';
 import { detect } from '../src/stack.mjs';
 import { agreement, connect, handoff, packet, prompt, report, status } from '../src/context.mjs';
-import { checks, driver, parseResponse } from '../src/process.mjs';
+import { driver, parseResponse } from '../src/process.mjs';
 import { auto, testStage } from '../src/runner.mjs';
 import { allowed, routes, extended } from '../src/commands.mjs';
-import { confinedChecks } from '../src/managed.mjs';
 import { read, planningHandoff, assistantPrefix } from '../src/project.mjs';
 import { demo } from '../src/demo.mjs';
 
@@ -31,6 +33,14 @@ const help = `LoopSail | A workflow for building software in any language
   loopsail create ledger DIR      Runnable offline project (also queue and hours)
   loopsail run --scope src        Managed roles, Linux + Bubblewrap + configured CLI
   loopsail clean | rescue | audit Inspect the project without editing it
+  loopsail changes [--yes]       Compare or save a hash baseline. Filter with --scope
+  loopsail decision "Text"       Save a project decision for future handoffs
+  loopsail execution host        Preview switching a new managed feature to host checks
+  loopsail reopen --task T1      Preview rechecking T1 and all later tasks
+  loopsail protect              Inspect independent test changes before approval
+  loopsail gate [-] [--strict]   Inspect evidence and findings. Strict requires test case IDs
+  loopsail restore-stage NAME    Preview previous local snapshot. --yes selects it
+  loopsail context --scope PATH   List nearby dependencies. --yes saves a private index
   loopsail context --json         Source inventory, exclusions and fingerprints
   loopsail dashboard              Write a private HTML snapshot
   loopsail deploy frontend        Preview a local staging copy. --yes writes it
@@ -59,15 +69,20 @@ Other actions
 Options
   -C DIR                      Project directory, created if needed by init
   --stack "any tools"         Language and framework preference
-  --check "cmd arg"           Repeat for multiple checks. Replaces saved checks.
-  --criterion "text"          Acceptance criterion for a brief, repeatable
+  --check "cmd arg"           Repeat for all checks. Keep accepted task checks.
+  --criterion "text"          Brief criterion or review evidence "1 observation"
   --task "text"               Add a task when completing a plan, repeatable
   --pause-plan                Require manual plan confirmation at setup
   --revision N                 Require the current loopsail next --json revision
   --mode story|auto --from N   Guard an assistant step from starting revision N
   --manual "evidence"         Guided verification only, if no commands are configured
   --agent NAME                Install claude, codex, gemini, opencode, aider, copilot, generic, manual
+  --focus PATH                Managed source roots, repeatable. Keep --scope for writes
+  --max-bytes N                Focused source budget, up to 393216 bytes
+  --source --json              Include selected source in focused context
+  --refresh                    Rebuild focused context without cached hints
   --scope PATH                Repeated exact file or folder for managed writes
+  --reviewer NAME              Explicit final reviewer for managed run
   --review-driver "cmd"       Use another JSON driver for review
   --max-steps N               Auto step limit per invocation (default 40)
   --max-fixes N               Auto repair limit per task (default 3)
@@ -80,7 +95,7 @@ Exit 0 = success, 1 = blocked or failed check, 2 = invalid input or setup.`;
 
 const str = { type: 'string' }, flag = { type: 'boolean' }, many = { type: 'string', multiple: true };
 const options = {
-  from:str,revision:str,questionnaire:flag,team:str,kind:str,type:str,mode:str,repos:str,architecture:str,theme:str,data:str,login:str,
+  strict:flag,focus:many,source:flag,refresh:flag,'max-bytes':str,from:str,revision:str,questionnaire:flag,team:str,kind:str,type:str,mode:str,repos:str,architecture:str,theme:str,data:str,login:str,
   hosting:str,review:str,ops:str,features:str,budget:str,scope:many,id:str,owner:str,path:str,
   contract:str,worker:str,yes:flag,apply:flag,'dry-run':flag,
   project: { ...str, short: 'C' }, help: { ...flag, short: 'h' }, version: flag,
@@ -101,14 +116,19 @@ function guided(s, summary, opts) {
   ensure(summary?.trim(), 'Describe completed work, for example loopsail done "Added input validation and tests". ' +
     'For assistant-led work, ask your assistant to resume with loopsail next --json and record the actual result.');
   string(summary, 'Summary');
-  ensure(!opts.criterion || s.stage === 'brief', 'Use --criterion only for a brief.');
+  ensure(!opts.criterion || ['brief','review'].includes(s.stage), 'Use --criterion for a brief or review.');
   ensure(!opts.task || s.stage === 'plan', 'Use --task only when finishing a plan.');
   if (s.stage === 'brief') return result(s, { summary, criteria: opts.criterion ?? [summary] });
   if (s.stage === 'plan') {
     const tasks = (opts.task || [s.goal]).map(title => ({ title, acceptance: title }));
     return result(s, { design: summary, tasks });
   }
-  if (s.stage === 'review') return result(s, { verdict: 'pass', summary });
+  if (s.stage === 'review') return result(s, { verdict: 'pass', summary,
+    evidence:opts.criterion?.map(line => {
+      const match = /^(\d+)(?:@(\d+))?\s+(.+)$/.exec(line);
+      ensure(match, 'Use --criterion "1 test and observation" during review.');
+      return {criterion:Number(match[1]), check:match[2] ? Number(match[2]) : undefined, detail:match[3]};
+    }) });
   if (['build','fix'].includes(s.stage)) return result(s, { summary });
   throw new Stop('Use the command shown by loopsail next.');
 }
@@ -122,6 +142,7 @@ function setChecks(s, options) {
   const fresh = options.check.map(argv);
   if (JSON.stringify(fresh) === JSON.stringify(s.checks)) return;
   ensure(!['ready','review','final'].includes(s.stage), 'Reopen this task before changing accepted checks.');
+  preserveRegressionChecks(s,fresh);
   s.checks = fresh;
   record(s, 'checks-set', fresh.map(display).join(' / '));
 }
@@ -216,7 +237,19 @@ async function main() {
   if (['next','handoff','status','prompt','report'].includes(cmd)) {
     const s = store.load();
     const p = packet(s, stale(s, root));
-    if (cmd === 'report') return opts.json ? json({ ...s, stale: p.stale }) : log(report(s, p.stale));
+    if (cmd === 'report') {
+      const evidence = assessment(s,p.stale);
+      if (opts.json) return json({...s, stale:p.stale, evidence});
+      log(report(s,p.stale));
+      log('Readiness | '+evidence.readiness);
+      for (const issue of evidence.issues) log(issue.reason+' '+issue.action);
+      for (const c of evidence.criteria) {
+        log(c.id+'. '+c.text);
+        if (!c.observations.length) log('  No linked evidence');
+        for (const o of c.observations) log('  '+o.task+' | '+o.detail+' | '+(o.confirmed ? o.command : 'no current test link'));
+      }
+      return;
+    }
     if (opts.json) {
       const prefix=assistant && assistantPrefix(root);
       if(prefix && !s.managed) {
@@ -252,21 +285,14 @@ async function main() {
       return log('Created ' + connect(root, value).join(', '));
     }
     if (cmd === 'verify') {
-      if (s.stage !== 'ready') throw new Stop('Work is still at ' + s.stage + '. See loopsail next.');
-      guard(s, fingerprint(store.root));
-      const runs = s.managed ? await confinedChecks(store.root,s.checks,timeout) : await checks(store.root, s.checks, timeout, log);
-      const bad = runs.find(r => !r.passed);
-      if (bad) {
-        reopen(s, 'Previously accepted checks failed.');
-        checked(s, runs, fingerprint(store.root));
-        store.save(s);
-        throw new Stop('Verification failed. ' + bad.output);
-      }
-      guard(s, fingerprint(store.root));
+      const runs = await verify(store,s,timeout,log);
       log(branchGuide(store.root,s));
-      const evidence=runs.length?'PASS':'MANUAL EVIDENCE ONLY';
+      const evidence=assessment(s,false);
+      log('Command results only. Evidence: '+evidence.readiness+'. Use loopsail gate before release review.');
+      for (const issue of evidence.issues) log(issue.reason+' '+issue.action);
+      if (evidence.uncovered.length) log('Criteria without current test evidence: '+evidence.uncovered.join(', '));
       const prefix=assistant && assistantPrefix(root);
-      return log(evidence+' | '+s.tasks.length+' tasks | '+runs.length+' automated checks.\nNext: '+(prefix||'loopsail')+' report');
+      return log('PASS | '+s.tasks.length+' tasks | '+runs.length+' automated checks.\nNext: '+(prefix||'loopsail')+' report');
     }
     if(pendingPlan(s) && ['done','submit','auto'].includes(cmd)) throw new Stop('Continue in your assistant with loopsail planning.');
     if (cmd === 'auto') {
@@ -312,11 +338,21 @@ async function main() {
         break;
       case 'new':
         newCycle(s, value);
-        delete s.profile; delete s.managed; delete s.planDetails; delete s.assistantPlanning;
-        if(assistant) { s.confirm=true; s.assistantPlanning=true; }
+        delete s.profile; delete s.planDetails; delete s.assistantPlanning;
+        if(assistant && !s.managed) { s.confirm=true; s.assistantPlanning=true; }
         if (opts['pause-plan']) s.confirm = true;
         break;
-      case 'reopen': reopen(s, 'Operator requested a fresh check and review.'); break;
+      case 'reopen': {
+        if (opts.task) {
+          ensure(opts.task.length === 1,'Select one starting task.');
+          const preview = recheckTasks(s,opts.task[0],opts);
+          if (preview) return json(preview);
+        } else {
+          ensure(!opts.yes,'Use --yes only with --task and --revision.');
+          reopen(s, 'Operator requested a fresh check and review.');
+        }
+        break;
+      }
       case 'check': {
         setChecks(s, opts);
         if (opts.manual !== undefined) {

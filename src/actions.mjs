@@ -22,7 +22,7 @@ export const actions = {
 const stages = {
   brief:['start'], plan:['plan'], confirm:['approve','revise'],
   build:['build'], check:['check'], review:['review'], fix:['fix'],
-  final:['check'], ready:['verify','report']
+  final:['check'], ready:['verify','report','reopen']
 };
 
 export function available(s,stale=false) {
@@ -30,6 +30,7 @@ export function available(s,stale=false) {
   if (!s) return ['start',...common];
   const primary=s.blocker ? ['answer'] : stale ? ['reopen']
     : s.managed && !['confirm','ready'].includes(s.stage) ? []
+    : s.stage==='ready' && s.checks?.length===0 ? ['report','reopen']
     : stages[s.stage];
   const modes=[];
   if(!s.managed && !s.blocker && !stale && s.checks?.length &&

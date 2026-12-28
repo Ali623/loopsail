@@ -17,7 +17,7 @@ export function dashboardText(info,s,branch) {
     }
     if(s.blocker) lines.push('Question  '+s.blocker);
     if(s.feedback) lines.push('Feedback  '+s.feedback.message);
-    if(info.recommended==='reopen') lines.push('Files changed since the last check.');
+    for(const issue of info.issues ?? []) lines.push(issue.reason+' '+issue.action);
     if(s.managed) lines.push('Managed cycle. Use the existing runner for implementation and checks.');
     if(s.verification) lines.push(s.verification.manual?'Manual evidence recorded':'Last automated checks passed');
   }

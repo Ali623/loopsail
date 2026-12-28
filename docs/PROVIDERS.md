@@ -60,7 +60,22 @@ loopsail run --scope converter.mjs --scope checks.mjs
 loopsail dashboard
 ```
 
-Replace claude with codex to use Codex. The configured provider supplies all model roles. Each invocation gets its own process. During a task, QA, security and final review have separate read-only turns. A failure goes back to the same task. The engine executes tests independently. Roles are sequential. The questionnaire can produce the plan locally. For model-led planning start with `loopsail init "Goal" --pause-plan --check "node checks.mjs"`, run the managed command to reach confirmation, inspect, approve and repeat the same command.
+Replace claude with codex to use Codex. The configured provider supplies all roles by default. To send only the final review to a different supported native provider, add `--reviewer codex` or `--reviewer claude` to `loopsail run`. This shares the supplied source and workflow context with that provider. Repeat the same choice on every resume in this cycle. QA and security stay with the primary provider. Each invocation gets its own process. During a task, QA, security and final review have separate read-only turns. A failure goes back to the same task. The engine executes tests independently. Roles are sequential. The questionnaire can produce the plan locally. For model-led planning start with `loopsail init "Goal" --pause-plan --check "node checks.mjs"`, run the managed command to reach confirmation, inspect, approve and repeat the same command.
+
+### Focus a managed run on one component
+
+For a project with an existing `src/orders` directory and `checks.mjs` test entry point, preview the files the worker will see. Review the local imports as well. Then run the selected provider with the approved project checks.
+
+```sh
+loopsail context --scope src/orders --scope checks.mjs --refresh
+loopsail run --focus src/orders --focus checks.mjs --scope src/orders
+```
+
+For `run`, repeat `--focus` to choose existing source roots. The worker also receives resolved local imports, including files outside those roots. Only `--scope` grants write access. In this example the worker can read the checks and cannot edit them. A new file needs an explicitly focused parent directory and an approved write scope. Every managed file recorded for the current task must remain visible during repairs and review.
+
+The default focused source budget is 96 KiB. Pass the same `--max-bytes` to preview and run for a different budget, up to 393216 bytes. Managed execution stops if a selected file or resolved dependency cannot fit or the selection exceeds 200 files. Unresolved imports are reported as hints. Add missing files explicitly. After a focused run, repeat `--focus` on every resume in that cycle. You can change the selection between tasks.
+
+All roles use the same selection. Preview data is advisory. The runner scans eligible source afresh and checks the whole project fingerprint before accepting a reply. Tests always run on a separate copy of **all eligible files**, including those outside the selection. Inspect inventory exclusions before relying on those checks.
 
 ### Try the real isolation path without an AI account
 
@@ -80,6 +95,6 @@ The first run intentionally exits 1 awaiting approval. This worker proposes comp
 
 - Managed calls currently use /usr/bin/bwrap on Linux. Containers with restricted namespaces may block this. The provider executable and Node must be visible under /usr, /bin or /opt. User-specific executable paths, dependency folders and private home state are unavailable. Use manual review if the runtime cannot run.
 - A fresh home means existing provider logins may be unavailable. The adapter passes only explicitly selected inherited authentication variables for Claude or Codex. Some CLIs require additional setup or do not accept those variables for direct login. Never put keys in flags, checked-in files or task text. Managed calls may cost money.
-- The worker receives eligible source text, goals, recent feedback and notes. Inspect what is in scope with `loopsail context --json` before using a remote provider. Scope flags constrain writes, not reads. Network access is possible. Only send projects you have permission to share.
-- Managed checks use a separate temporary writable copy of eligible files and the system toolchain. Packages installed inside node_modules, hidden configuration, git history and vendored libraries are unavailable. Input is capped at 384 KiB of eligible source and output capture at 2 MiB. Larger or dependency-heavy projects should use a manual workflow with a human-approved project check. No bypass to unrestricted model writes is automatic.
+- The worker receives eligible source text according to the selected focus, goals, recent feedback and notes. Inspect what is in scope with `loopsail context --json` before using a remote provider. Scope flags constrain writes, not reads. Network access is possible. Only send projects you have permission to share.
+- Managed checks use a separate temporary writable copy of eligible files and the system toolchain. Packages installed inside node_modules, hidden configuration, git history and vendored libraries are unavailable. The default whole-project worker input is limited to 384 KiB of eligible source. A focused run supports up to 32 MiB across 10,000 eligible files. Individual files over 512 KiB and special files stop managed work. Worker stdout capture is limited to 2 MiB. Larger or dependency-heavy projects should use a manual workflow with a human-approved project check. No bypass to unrestricted model writes is automatic.
 - If an automated provider blocks, inspect `loopsail next`. Resolve missing credentials or capabilities before retrying. `loopsail answer` resolves a role's question. A cycle already in managed mode keeps its managed checks. Manual work can continue in a separate trusted copy. See the [security policy](../SECURITY.md).

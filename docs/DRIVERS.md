@@ -51,7 +51,7 @@ Preview with `loopsail apply ../reply.json --scope src/greeting.js`. Review the 
 
 ## Managed worker protocol
 
-Read [the managed walkthrough](PROVIDERS.md). A managed JavaScript worker receives one JSON document on stdin and writes one JSON reply to stdout. Fields include role, instruction, format, project, scope, revision and source. Each source record contains a path, hash, byte size and full content. The input describes one step. The worker must not advance the workflow or invoke the coordinator. Network use and provider costs are your responsibility.
+Read [the managed walkthrough](PROVIDERS.md). A managed JavaScript worker receives one JSON document on stdin and writes one JSON reply to stdout. Fields include role, instruction, format, project, scope, revision and source. Each source record contains a path, hash, byte size and full content. The `coverage` object reports the source roots, selected and eligible counts, exclusions, source bytes and unresolved imports. If `coverage.partial` is true, the supplied files are a subset. Return a blocked question for missing inputs. Check results include `workspace` counts and the source revision used for the verification copy. The input describes one step. The worker must not advance the workflow or invoke the coordinator. Network use and provider costs are your responsibility.
 
 | Stage | Required JSON |
 |---|---|
@@ -61,7 +61,17 @@ Read [the managed walkthrough](PROVIDERS.md). A managed JavaScript worker receiv
 | QA, security or review | `{"verdict":"pass","summary":"Evidence"}` or `{"verdict":"changes","summary":"Missing behavior"}` |
 | Any model step | `{"blocked":"One specific question for the operator"}` |
 
-Read [the example worker](../examples/managed-worker.mjs). Each role starts fresh with the same provider. A proposed write requires an operator-provided scope. A required check is never selected by a worker. For stronger coverage keep independent tests outside editable scopes. A role can still reason incorrectly. The review decision is a signal, not proof.
+Read [the example worker](../examples/managed-worker.mjs). Each role starts fresh. The final reviewer can use an explicitly selected second provider. A proposed write requires an operator-provided scope. A required check is never selected by a worker. For stronger coverage keep independent tests outside editable scopes. A role can still reason incorrectly. The review decision is a signal, not proof.
+
+### Link the final review to requirements
+
+For a passing review, include the brief criteria the reviewer actually checked. Use one-based integers in original brief order, each at most once per response. Each detail must be nonblank, contain no null characters and fit within 2,000 characters before trimming.
+
+```json
+{"verdict":"pass","summary":"Checked the greeting","evidence":[{"criterion":1,"detail":"The greeting test displayed Hello on startup"}]}
+```
+
+In managed mode only the final reviewer saves these links. QA and security passes record their summaries separately. Set `check` to the one-based command index when multiple passing test commands apply. Existing drivers can omit the array, but the [evidence gate](WORKFLOW.md#evidence-and-ci) requires at least one observation for each brief criterion across accepted tasks.
 
 ## Trusted legacy scripts
 

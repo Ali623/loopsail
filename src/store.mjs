@@ -1,3 +1,5 @@
+import {requiresIsolation} from './execution.mjs';
+import {testBaseline} from './protection.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { atomic, ensure, exists, Stop } from './util.mjs';
@@ -22,6 +24,7 @@ export class Store {
   present() { return exists(this.dir); }
   init(state) {
     ensure(!this.present(), 'Project data already exists. Use loopsail next to inspect it or choose another folder.');
+    state.testBaseline = testBaseline(this.root);
     const temp = fs.mkdtempSync(path.join(this.root, '.loopsail-init-'));
     try {
       fs.writeFileSync(path.join(temp, '.gitignore'), '*\n', { flag: 'wx' });
@@ -37,7 +40,12 @@ export class Store {
   }
   load() {
     this.inspect();
-    return validate(JSON.parse(fs.readFileSync(this.state, 'utf8')));
+    const state = validate(JSON.parse(fs.readFileSync(this.state, 'utf8')));
+    if (requiresIsolation(state)) {
+      state.managed = true;
+      delete state.assistantPlanning;
+    }
+    return state;
   }
   save(s) {
     this.inspect();

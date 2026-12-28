@@ -134,6 +134,20 @@ Follow `loopsail next` throughout development. When a task reaches the check sta
 
 Once automated checks and review are complete, run `loopsail verify`. Inspect the changes, commit the intended files and push your branch. Open a pull request and wait for CI and owner review before merging. [See the branch and file proposal walkthrough](docs/WORKFLOW.md#work-in-your-project-folder).
 
+## What passed?
+
+Run `loopsail report` to see which requirements have review observations. During review, number the criteria in the original brief from 1. For example, if the first criterion requires rejecting zero-value expenses, record the result you observed.
+
+```sh
+loopsail done "Reviewed API validation" --criterion "1 POST with amount 0 returned HTTP 400"
+```
+
+After final checks, use `loopsail verify` to rerun the configured commands. For a stricter release review, follow it with `loopsail gate`. The gate looks for implementation files and checks that every requirement links to a passing test command. LoopSail recognizes Node test summaries and a [portable results format](docs/WORKFLOW.md#check-limits). It can fail even when the commands pass, for example when a criterion has no linked observation.
+
+If a previous task needs new evidence, preview `loopsail reopen --task T1` at ready. Review the affected tasks before confirming. The gate checks for changed test files. Use [case-level checks](docs/WORKFLOW.md#optional-case-level-checks) with `loopsail gate --strict` to verify that linked test cases still pass.
+
+The offline recipes demonstrate repairs and verification. Their scripted reviews omit numbered observations, so expect a `checks-only` report. See [evidence and CI](docs/WORKFLOW.md#evidence-and-ci) for details.
+
 ## How it works
 
 ```mermaid
@@ -170,7 +184,7 @@ The workflow pauses on missing information, failed checks that exceed the repair
 
 - **Guided setup.** Make architecture, stack and design choices with recommendations along the way.
 - **Project memory.** Keep task progress, decisions and test evidence in local project state. Check whether the current files still match the last verified result.
-- **One assistant, several roles.** The experimental managed runner uses separate development, QA, security and review turns from the selected provider.
+- **One assistant, several roles.** The experimental managed runner uses separate development, QA, security and review turns from the selected provider. You can choose a second provider for final review.
 - **Existing codebases.** Rescue inspects a project. Clean flags duplication, unfinished work and other basic quality issues. Audit flags potential credential literals.
 - **Team projects.** Reserve tasks across local Git worktrees and track component revisions.
 - **Full-stack projects.** Preview frontend themes and stage verified frontend and backend components separately.
@@ -192,7 +206,7 @@ The CLI is written in JavaScript, but your project can use its own language and 
 Install and authenticate your assistant separately. For an existing installation, run `loopsail configure` to refresh unmodified files. See [assistant setup](docs/PROVIDERS.md) if the skill is unavailable. Use `loopsail start --questionnaire` for offline planning in a fresh project.
 
 > [!IMPORTANT]
-> Managed execution currently requires Linux, Bubblewrap and a compatible small project. It checks full-file proposals against authorized paths and file hashes before writing. Live provider integration still needs field testing. See [provider setup and limits](docs/PROVIDERS.md) before enabling it.
+> Managed execution currently requires Linux and Bubblewrap. For larger projects, [focus worker input on a component](docs/PROVIDERS.md#focus-a-managed-run-on-one-component) while retaining checks across eligible files. It checks full-file proposals against authorized paths and file hashes before writing. Live provider integration still needs field testing. See [provider setup and limits](docs/PROVIDERS.md) before enabling it.
 
 ## A few things to try
 
@@ -213,6 +227,8 @@ Run each command from a parent directory using a fresh destination. Walk through
 | `loopsail check` | Run project checks |
 | `loopsail verify` | Verify completed work |
 | `loopsail report` | Read the development history |
+| `loopsail context --scope src` | [List selected files and local imports](docs/WORKFLOW.md#focused-context-for-a-handoff) within a byte budget |
+| `loopsail changes --yes` | Save a baseline for later comparisons with `loopsail changes` |
 | `loopsail dashboard` | Generate a local HTML dashboard |
 | `loopsail rescue` | Inspect an existing codebase |
 | `loopsail clean` | Preview potential cleanup work |

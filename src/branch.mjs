@@ -29,7 +29,7 @@ export function branchGuide(root, state = {}) {
       lines.push('Review git status and git diff. Commit only intended files and push your branch.',
         'Open a pull request into '+JSON.stringify(base || 'main')+'. Ask the owner to merge only after review and required CI pass.');
     } else if (ready) {
-      lines.push('Manual evidence only. Run loopsail reopen to add automated checks before merging.');
+      lines.push('Manual evidence only. Preview loopsail reopen --task T1 to add automated checks before merging.');
     }
   }
   return lines.join('\n');

@@ -16,8 +16,18 @@ jobs:
       - run: |
           FILE=$(npm pack --silent)
           mv "$FILE" loopsail.tgz
-          npm install --prefix "$RUNNER_TEMP/loopsail" -g --offline ./loopsail.tgz
-          "$RUNNER_TEMP/loopsail/bin/loopsail" benchmark
+          npm install --prefix "$RUNNER_TEMP/loopsail" -g --offline --ignore-scripts --no-audit --no-fund ./loopsail.tgz
+          export LOOPSAIL_TEST_CLI="$RUNNER_TEMP/loopsail/lib/node_modules/loopsail/bin/loopsail.mjs"
+          node --test tests/reliability.test.mjs
+          cli="$RUNNER_TEMP/loopsail/bin/loopsail"
+          "$cli" -C "$RUNNER_TEMP/manual" install --agent manual --yes
+          "$cli" create ledger "$RUNNER_TEMP/pocket"
+          "$cli" -C "$RUNNER_TEMP/pocket" verify
+          status=0
+          "$cli" -C "$RUNNER_TEMP/pocket" gate > "$RUNNER_TEMP/gate.json" || status=$?
+          test "$status" = 1
+          grep -q '"checks-only"' "$RUNNER_TEMP/gate.json"
+          "$cli" benchmark
           sha256sum loopsail.tgz > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
