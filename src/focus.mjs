@@ -1,3 +1,4 @@
+import {fileRole} from './stack.mjs';
 import {sourceEntries,readSource} from './guard.mjs';
 import {read,save} from './project.mjs';
 import {normalizeScopes} from './changes.mjs';
@@ -56,6 +57,20 @@ export function focus(root, options) {
   }
 
   const selection = selectContext(rows,entries,scopes,limit,options.source);
+  if (options.callers) {
+    const selected=new Set(selection.files.map(f=>f.path));
+    for (const row of rows.values()) {
+      if (selected.has(row.path)) continue;
+      const target=row.refs.map(ref=>resolveReference(ref,rows)).find(k=>selected.has(k));
+      if (!target) continue;
+      if (selection.files.length>=focusLimits.files || selection.bytes+row.bytes>limit) {
+        selection.omitted++;
+        continue;
+      }
+      selection.files.push({path:row.path,reason:(fileRole(row.path)==='test'?'test imports ':'imports ')+target});
+      selection.bytes+=row.bytes;
+    }
+  }
   if (options.yes) save(root,cacheName,{version,rows:[...rows.values()]});
   return {revision:null,scopes,limit,...selection,excluded,
     index:{scanned,reused,saved:Boolean(options.yes)}};

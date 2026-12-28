@@ -13,7 +13,7 @@ export function branchGuide(root, state = {}) {
   const branch = git(root,'symbolic-ref','--short','-q','HEAD');
   const ready = state.stage === 'ready' && !state.stale && !state.blocker;
   if (!branch && git(root,'rev-parse','--is-inside-work-tree') !== 'true') {
-    lines.push('No Git working tree detected. Work here directly. For Git, initialize main and commit a baseline before creating a feature branch.');
+    lines.push('No Git working tree detected or Git unavailable. Work here directly. For Git, initialize main and commit a baseline before creating a feature branch.');
     return lines.join('\n');
   }
   lines.push('Branch: '+(branch ? JSON.stringify(branch) : 'detached HEAD'));

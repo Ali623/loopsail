@@ -1,3 +1,4 @@
+import {outcome,environment} from './comparison.mjs';
 import {observation} from './evidence.mjs';
 import { ensure, string, Stop, argv } from './util.mjs';
 
@@ -98,6 +99,7 @@ export function newCycle(s, goal) {
   const next = create(goal, s.stack, s.checks, s.confirm);
   const { history, archives, ...snapshot } = s;
   Object.assign(s, next, { history, archives: [...archives, snapshot], cycle: s.cycle + 1 });
+  for(const key of ['arrival','baseline','latest','writeReview','writeGrants']) delete s[key];
   delete s.testManifests;
   delete s.reviewProvider;
   record(s, 'started', s.goal);
@@ -204,6 +206,7 @@ export function fail(s, kind, message, metadata = {}) {
 
 export function checked(s, results, fingerprint, manual = null) {
   ensure(['check','final'].includes(s.stage), 'A check is not due. Run loopsail next.');
+  if(s.baseline)s.latest={revision:fingerprint,...outcome(s.checks,results,manual?'manual':environment(s))};
   const failed = results.find(r => !r.passed);
   if (failed) {
     const message = failed.command + ' failed (' + failed.reason + ').\n' + failed.output;
@@ -281,7 +284,7 @@ export function guard(s, currentFingerprint) {
 }
 
 export function preserveRegressionChecks(s, next) {
-  if (!s.tasks.some(t => t.done) && !s.history?.some(e => e.cycle===s.cycle && e.type==='accepted')) return;
+  if (!s.baseline && !s.tasks.some(t => t.done) && !s.history?.some(e => e.cycle===s.cycle && e.type==='accepted')) return;
   for (const command of s.checks) {
     ensure(next.some(c => JSON.stringify(c) === JSON.stringify(command)),
       'Keep all earlier checks for regression coverage. Repeat --check for each command.');

@@ -1,3 +1,4 @@
+import {guardWork} from './worktree.mjs';
 import {randomUUID} from 'node:crypto';
 import {Store} from './store.mjs';
 import fs from 'node:fs';
@@ -141,6 +142,8 @@ export function applyFiles(root,proposal,scope,revision,preview=false,commit=nul
   for(const a of rows)for(const b of rows)ensure(!a.path.startsWith(b.path+'/'),'File and folder overlap.');
   const paths=rows.map(r=>r.path);
   if(preview)return paths;
+  const project=new Store(root);
+  if(project.present())guardWork(root,project.load(),paths);
   const tx={active:true,revision,rows,commitId:commit ? randomUUID() : null};
   save(root,'transaction.json',tx);
   try{

@@ -5,8 +5,10 @@ import {ensure} from './util.mjs';
 
 // Resolve only a fixed action name. Never execute a caller-supplied command.
 export function route(s,stale,action='status',prefix,from) {
-  const valid=available(s,stale);
+  const pendingBaseline=s?.arrival && !s.baseline;
+  const valid=pendingBaseline ? ['status','next','help','report'] : available(s,stale);
   const issues=s?.tasks ? assessment(s,stale).issues : [];
+  if(pendingBaseline)issues.push({code:'baseline-needed',reason:'The owner must review the starting point.',action:'loopsail baseline'});
   if (s?.stage==='ready' && !stale && !s.blocker && issues.some(i=>!i.advisory)) {
     valid.splice(valid.indexOf('report'),1);
     valid.unshift('report');

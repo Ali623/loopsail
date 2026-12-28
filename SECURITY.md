@@ -15,6 +15,12 @@ Use trusted working copies and keep a backup. This is a developer preview. Do no
 
 Managed restrictions carry into new features. Only the operator should confirm `loopsail execution host` at the start of a feature. This clears inherited commands. Review scripts and authorize new commands before executing them on the host. A workflow revision detects changes to recorded history. It cannot authenticate a person or protect against modifications by a local writer.
 
+## Existing projects
+
+Inspection uses local Git metadata with optional index writes, filesystem monitoring, configured clean filters and submodule inspection disabled. Continue to use trusted working copies. Unknown Git status is distinct from a clean working tree. Direct editors, installation changes and trusted check scripts are outside whole-file proposal protection.
+
+An existing-project workflow can retain private Git paths and branch names, file hashes, focus hints, manual observations and test case IDs. The full JSON report and baseline review are private. Use `loopsail report --summary` to preview a smaller set of counts. Review public goal text and output before sharing. Baseline previews authorize only the displayed commands and environment at the recorded revision. Recheck executable paths and project scripts yourself.
+
 ## Focused context
 
 The optional `.loopsail-kit/context-index.json` contains file names, metadata, hashes and local import hints. Keep it private. Metadata reuse can miss changes on some filesystems. Use `--refresh` when in doubt. Full verification and proposal revisions ignore this index.

@@ -1,3 +1,4 @@
+import {outcome,environment} from './comparison.mjs';
 import {requiresIsolation} from './execution.mjs';
 import {testManifest} from './manifests.mjs';
 import {checkBaseline} from './protection.mjs';
@@ -27,9 +28,10 @@ export async function verify(store, state, timeout, log) {
     reopen(state, 'Previously accepted checks failed.');
     checked(state, runs, revision);
     store.save(state);
-    throw new Stop('Verification failed. '+bad.reason+' '+bad.output);
+    throw new Stop('Verification failed. '+bad.reason+' '+bad.output+(state.baseline?' Compare with loopsail report --compare.':''));
   }
   guard(state,revision);
+  if(state.baseline)state.latest={revision,...outcome(state.checks,runs,environment(state))};
   state.verification = {fingerprint:revision, results:runs, manual:null, manifest};
   record(state,'verified','Re-ran configured commands.',{results:runs});
   store.save(state);

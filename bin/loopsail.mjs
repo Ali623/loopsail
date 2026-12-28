@@ -1,4 +1,9 @@
 #!/usr/bin/env node
+import {secret} from '../src/guard.mjs';
+import {existingWizard} from '../src/existing-wizard.mjs';
+import {approvalGuard,comparisonReport} from '../src/baseline.mjs';
+import {comparisonText} from '../src/comparison.mjs';
+import {snapshot} from '../src/inspection.mjs';
 import {verify} from '../src/verification.mjs';
 import {preserveRegressionChecks} from '../src/workflow.mjs';
 import { assessment } from '../src/evidence.mjs';
@@ -33,6 +38,12 @@ const help = `LoopSail | A workflow for building software in any language
   loopsail create ledger DIR      Runnable offline project (also queue and hours)
   loopsail run --scope src        Managed roles, Linux + Bubblewrap + configured CLI
   loopsail clean | rescue | audit Inspect the project without editing it
+  loopsail init "Goal" --existing Record arrival before planning an existing project
+  loopsail baseline               Preview trusted checks before plan approval
+  loopsail baseline review        Inspect drift before approving changes
+  loopsail baseline allow --scope FILE   Preview a write to existing dirty work
+  loopsail report --compare       Compare checks and changed files with the baseline
+  loopsail report --summary       Preview a shareable summary without paths or logs
   loopsail changes [--yes]       Compare or save a hash baseline. Filter with --scope
   loopsail decision "Text"       Save a project decision for future handoffs
   loopsail execution host        Preview switching a new managed feature to host checks
@@ -95,7 +106,7 @@ Exit 0 = success, 1 = blocked or failed check, 2 = invalid input or setup.`;
 
 const str = { type: 'string' }, flag = { type: 'boolean' }, many = { type: 'string', multiple: true };
 const options = {
-  strict:flag,focus:many,source:flag,refresh:flag,'max-bytes':str,from:str,revision:str,questionnaire:flag,team:str,kind:str,type:str,mode:str,repos:str,architecture:str,theme:str,data:str,login:str,
+  'public-goal':str,existing:flag,managed:flag,compare:flag,summary:flag,strict:flag,focus:many,source:flag,refresh:flag,'max-bytes':str,from:str,revision:str,questionnaire:flag,team:str,kind:str,type:str,mode:str,repos:str,architecture:str,theme:str,data:str,login:str,
   hosting:str,review:str,ops:str,features:str,budget:str,scope:many,id:str,owner:str,path:str,
   contract:str,worker:str,yes:flag,apply:flag,'dry-run':flag,
   project: { ...str, short: 'C' }, help: { ...flag, short: 'h' }, version: flag,
@@ -157,6 +168,7 @@ async function main() {
   if (!cmd) {
     if (workflowDir(root)) cmd = 'next';
     else if (!process.stdin.isTTY) return log(help);
+    else if (!read(root,'answers.json') && process.stdout.isTTY && await existingWizard(root)) return;
     else cmd = read(root,'install.json') || read(root,'answers.json') ? 'start' : 'install';
   }
   ensure(Object.hasOwn(allowed, cmd), 'Unknown command. Run loopsail --help.');
@@ -200,6 +212,7 @@ async function main() {
   }
   function showNext(s,p) {
     const prefix=assistant && assistantPrefix(root);
+    if(s.arrival && !s.baseline)return handoff(p,store.root);
     if(prefix && !s.managed) {
       const info=route(s,p.stale,'status',prefix);
       const next=info.suggestions.slice(0,3).map(item=>item.command).join('   ');
@@ -223,9 +236,15 @@ async function main() {
       ensure(!opts.agent && !opts.driver && !opts.reviewer && !opts['review-driver'],
         'Use --auto with a trusted --driver command. For just an instruction file, use loopsail connect TOOL after init.');
     } else automation(opts, timeout);
+    ensure(!opts.existing || (value && !opts.auto),'Use init "Goal" --existing, then inspect loopsail baseline.');
     const info = await setup(root, value, opts);
 
     const state = create(info.goal, info.stack, info.checks, !!opts['pause-plan']);
+    if(opts.existing) {
+      state.arrival=snapshot(root);
+      state.confirm=true;
+      if(assistant)state.assistantPlanning=true;
+    }
     store.init(state);
     log('Started in ' + root);
     if (!opts.auto) {
@@ -238,9 +257,29 @@ async function main() {
     const s = store.load();
     const p = packet(s, stale(s, root));
     if (cmd === 'report') {
+      ensure(opts['public-goal']===undefined || opts.summary,'Use --public-goal with report --summary.');
+      if(opts.compare || opts.summary) {
+        const view=comparisonReport(root,s);
+        if(opts.summary) {
+          if(opts['public-goal']!==undefined) {
+            const goal=string(opts['public-goal'],'Public goal',160);
+            ensure(/^[\p{L}\p{N} ,.'!?()-]+$/u.test(goal) && !secret.test(goal) &&
+              !/\b(password|secret|token|bearer|api.key)\b/i.test(goal),
+              'Provide a short public description without paths, keys or configuration.');
+            view.summary.goal=goal;
+          }
+          return json(view.summary);
+        }
+        if(opts.json)return json(view);
+        if(view.stale)log('Source changed since the latest run. Recheck before relying on these results.');
+        log(comparisonText(view.comparison));
+        if(view.changes)log('Changed eligible files '+JSON.stringify(view.changes.changed)+' | Existing work involved '+JSON.stringify(view.changes.overlap));
+        return;
+      }
       const evidence = assessment(s,p.stale);
       if (opts.json) return json({...s, stale:p.stale, evidence});
       log(report(s,p.stale));
+      if(s.baseline)log('Compare to the starting point with loopsail report --compare.');
       log('Readiness | '+evidence.readiness);
       for (const issue of evidence.issues) log(issue.reason+' '+issue.action);
       for (const c of evidence.criteria) {
@@ -252,7 +291,7 @@ async function main() {
     }
     if (opts.json) {
       const prefix=assistant && assistantPrefix(root);
-      if(prefix && !s.managed) {
+      if(prefix && !s.managed && (!s.arrival || s.baseline)) {
         const {suggestions}=route(s,p.stale,'status',prefix);
         return json({...p,next:suggestions[0].command,suggestions});
       }
@@ -287,6 +326,7 @@ async function main() {
     if (cmd === 'verify') {
       const runs = await verify(store,s,timeout,log);
       log(branchGuide(store.root,s));
+      if(s.baseline)log(comparisonText(comparisonReport(root,s).comparison));
       const evidence=assessment(s,false);
       log('Command results only. Evidence: '+evidence.readiness+'. Use loopsail gate before release review.');
       for (const issue of evidence.issues) log(issue.reason+' '+issue.action);
@@ -294,6 +334,8 @@ async function main() {
       const prefix=assistant && assistantPrefix(root);
       return log('PASS | '+s.tasks.length+' tasks | '+runs.length+' automated checks.\nNext: '+(prefix||'loopsail')+' report');
     }
+    if(s.arrival && !s.baseline && ['auto','done','submit','approve'].includes(cmd))
+      throw new Stop('Preview loopsail baseline first.');
     if(pendingPlan(s) && ['done','submit','auto'].includes(cmd)) throw new Stop('Continue in your assistant with loopsail planning.');
     if (cmd === 'auto') {
       ensure(!s.managed,'This cycle uses managed execution. Use loopsail run.');
@@ -313,7 +355,7 @@ async function main() {
     if (['review','final','ready'].includes(s.stage) && cmd !== 'reopen') guard(s, fingerprint(store.root));
     switch (cmd) {
       case 'done': guided(s, value, opts); break;
-      case 'approve': confirmation(s); break;
+      case 'approve': approvalGuard(root,s); confirmation(s); break;
       case 'revise':
         confirmation(s, string(value, 'Feedback'));
         if (assistant && s.profile && !s.managed) s.assistantPlanning=true;

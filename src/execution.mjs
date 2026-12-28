@@ -22,6 +22,7 @@ export function hostSwitch(store, s, options) {
   ensure(requiresIsolation(s), 'Already using host execution.');
   ensure(s.stage === 'brief' && !s.blocker,
     'Switch only at the start of a new feature, before planning. Continue with loopsail run.');
+  ensure(!s.baseline,'A managed baseline is already recorded. Continue with managed checks.');
   const revision = s.history.length;
   if (!options.yes) return {
     revision, from:'managed', to:'host', discardedChecks:s.checks,

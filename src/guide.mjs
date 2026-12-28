@@ -69,6 +69,7 @@ export function progress(stage) {
 }
 
 export function nextAction(s, stale, fallback) {
+  if (s.arrival && !s.baseline) return 'loopsail baseline';
   if (stale) return 'loopsail reopen';
   if (s.blocker) return 'loopsail answer "Your decision"';
   if (s.managed && !['confirm','ready'].includes(s.stage)) {

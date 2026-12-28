@@ -1,3 +1,4 @@
+import {planningFacts,compare,comparisonText} from './comparison.mjs';
 import {planningInstructions, pendingPlan, planningExample} from './planning.mjs';
 import {interactive, heading, bold, gold, accent} from './terminal.mjs';
 import {branchGuide} from './branch.mjs';
@@ -58,6 +59,7 @@ export function packet(s, stale = false) {
     : pendingPlan(s) ? 'Continue in your assistant with loopsail planning.' : phase.manual;
   const next = nextAction(s, stale, fallback);
   return {
+    baseline:planningFacts(s), comparison:s.baseline && s.latest ? compare(s.baseline,s.latest) : undefined,
     version: 1, revision: s.history.length, managed: !!s.managed, profile: s.profile, goal: s.goal, stack: s.stack, cycle: s.cycle,
     stage: s.stage, role: phase.role, instruction: phase.instruction, stale,
     brief: s.brief, design: s.design, readiness:evidence.readiness, issues:evidence.issues,
@@ -93,6 +95,12 @@ export function handoff(p, root) {
   if (p.design && ['confirm','plan','ready'].includes(p.stage)) lines.push('', section('Plan'), p.design, ...p.tasks.map((t, i) =>
     (t.done ? '[x] ' : '[ ] ') + (i + 1) + '. ' + t.title + (interactive ? '\n      ' : ' | ') + t.acceptance));
   if (p.current?.work) lines.push('', 'Latest change: ' + p.current.work);
+  if(p.baseline) {
+    lines.push('', 'Baseline | '+p.baseline.environment+(p.baseline.checks.length?' | '+p.baseline.checks.map(r=>'Check '+r.number+' '+r.status).join(', '):' observations recorded'),
+      'Existing changes: '+p.baseline.changesOnArrival+' | Candidates: '+p.baseline.affectedCandidates,
+      p.baseline.guidance);
+    if(p.comparison) lines.push(comparisonText(p.comparison));
+  }
   if (p.checks.length) lines.push('', 'Checks: ' + p.checks.map(display).join(' / '));
   if (p.verification) lines.push('Last verification: ' +
     (p.verification.manual ? 'manual: ' + p.verification.manual : 'automated, passed'));
