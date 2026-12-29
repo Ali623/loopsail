@@ -66,6 +66,8 @@ The runner uses a fresh process for every agent action. Roles inherit the chosen
 
 ### Execution across features
 
+Applying cleanup requires at least one selected `--scope` path; only matching files are eligible for edits. The passing baseline and retest still apply.
+
 After a managed run, `loopsail new` keeps checks isolated. Choose the provider or worker and write scopes again when you run the next feature. A configured provider remains available. Host checks, trusted drivers, cleanup writes and rescue commands with checks are blocked while managed. Read-only rescue is still available.
 
 Only the operator should change this boundary. At the brief stage before planning, inspect `loopsail execution host`. Review the discarded commands and account permissions. If you want host execution, use the displayed confirmation with its exact revision. This clears inherited commands. Supply fresh trusted commands when checks are due. Earlier projects that inherited commands from a managed cycle may also require isolation.
@@ -233,7 +235,7 @@ Review and hosting preferences are planning inputs. Configure actual protection 
 ## Existing projects and recovery
 
 - `loopsail rescue` inspects text without executing repository code. To include real baseline commands use `loopsail rescue --check "npm test" --json` in a trusted working copy. A failing command stops subsequent checks. Inspect the result, then start with `--kind rescue` and your chosen goal.
-- `loopsail clean` lists likely cleanup work. The only built-in automatic change is trimming trailing whitespace from selected source formats. Inspect findings because whitespace can matter inside strings. Run `loopsail clean --apply --yes --check "npm test"` only on a trusted copy. It requires a passing baseline and retest, and attempts to undo its own edits on failure. Review duplicate files and weak tests manually.
+- `loopsail clean` lists likely cleanup work. The only built-in automatic change is trimming trailing whitespace from selected source formats. Inspect findings because whitespace can matter inside strings. Run `loopsail clean --apply --yes --scope src --check "npm test"` only on a trusted copy. It requires a passing baseline and retest, and attempts to undo its own edits on failure. Review duplicate files and weak tests manually.
 - `loopsail audit` checks a narrow set of secret patterns. It is not a dependency, licence or comprehensive application security scanner. Add appropriate tools through trusted test commands.
 - `loopsail rollback --yes` reverts the latest complete-file transaction if its files are unchanged. `loopsail recover --yes` reverses a pending transaction. Neither restores changes by external tools or a full database. Back up files first. `loopsail unlock --yes` checks the recorded local PID before removing a stale workflow lock.
 - `loopsail dashboard` writes a local HTML snapshot. Refresh it after changes. `loopsail share` prints only selected plan fields. Inspect them for sensitive business details. `loopsail review` includes the active task, check evidence, alerts and rescue findings.

@@ -162,17 +162,17 @@ for (const [provider,entry,invoke] of integrations) {
     if(provider==='aider') assert.match(body,/Only the operator runs loopsail approve/);
     else assert.match(body,/loopsail approve --revision N/);
     if(provider==='gemini') {
-      const prompt=JSON.parse(body.split('\nprompt = ')[1]);
+      const promptLine=body.match(/(?:^|\r?\n)prompt = (.*)/); assert.ok(promptLine); const prompt=JSON.parse(promptLine[1]);
       assert.match(prompt,/loopsail planning -/);
       assert.doesNotMatch(prompt,/!\{|@\{|\{\{args\}\}/);
     } else if(provider==='aider') {
-      const lines=body.trim().split('\n');
+      const lines=body.trim().split(/\r?\n/);
       assert.equal(lines.length,2);
       assert.equal(lines[0],'/chat-mode ask');
       assert.match(lines[1],/^\/ask .*Never run shell commands/);
     } else {
-      assert.match(body,/^---\n[\s\S]*description: .+\n---\n/);
-      if(provider==='copilot') assert.match(body,/name: loopsail\n/);
+      assert.match(body,/^---\r?\n[\s\S]*description: .+\r?\n---\r?\n/);
+      if(provider==='copilot') assert.match(body,/name: loopsail\r?\n/);
       assert.doesNotMatch(body,/allowed-tools:|!\x60/);
     }
     assert.ok(run(['start']).includes(invoke));
@@ -233,7 +233,7 @@ test('assistant resumes a reviewed revision, repairs a failed test and verifies 
   run(['done','Reviewed test and corrected value']);
   run(['check']);
   assert.equal(next().stage,'ready');
-  assert.match(run(['verify']),/PASS/);
+  assert.match(run(['verify']),/Verification checks passed/);
 });
 
 test('assistant dashboard uses installed commands and never advances the project',t=>{
@@ -283,5 +283,5 @@ test('locked assistant writes reject stale work and prevent story spillover', t=
   }
   assert.equal(state().stage,'ready');
   assert.match(run(['verify','--revision',from],undefined,2),/Stale workflow/);
-  assert.match(run(['verify','--revision',rev()]),/PASS/);
+  assert.match(run(['verify','--revision',rev()]),/Verification checks passed/);
 });

@@ -169,6 +169,18 @@ test('Stack detection offers suggestions without running them', t => {
   assert.ok(detected.stack.includes('.NET'));
   assert.ok(detected.stack.includes('Rust'));
 });
+test('Stack detection finds project manifests below the root without following ignored trees', t => {
+  const root=fresh(t);
+  fs.mkdirSync(path.join(root,'backend'),{recursive:true});
+  fs.writeFileSync(path.join(root,'backend','package.json'),'{}');
+  fs.writeFileSync(path.join(root,'backend','api.mjs'),'');
+  fs.writeFileSync(path.join(root,'hours.py'),'');
+  fs.mkdirSync(path.join(root,'node_modules','python-app'),{recursive:true});
+  fs.writeFileSync(path.join(root,'node_modules','python-app','requirements.txt'),'pytest');
+  const detected=detect(root);
+  assert.deepEqual(detected.stack,['Node.js','Python']);
+  assert.deepEqual(detected.markers,['backend/api.mjs','backend/package.json','hours.py']);
+});
 test('Connect all checks for collisions before writing anything', t => {
   const root = fresh(t);
   fs.writeFileSync(path.join(root, 'CLAUDE.md'), 'mine');
@@ -195,6 +207,7 @@ test('Missing executable returns a clear check failure', async t => {
   const r = await execute(fresh(t), ['loopsail-no-such-program-3f18'], '', 3);
   assert.equal(r.passed, false);
   assert.equal(r.reason, 'ENOENT');
+  assert.equal(r.missingExecutable, true);
 });
 test('Process timeouts stop the runner', async t => {
   const r = await execute(fresh(t), [process.execPath, '-e', 'setTimeout(()=>{},5000)'], '', 0.15);

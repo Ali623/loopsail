@@ -20,6 +20,10 @@ jobs:
           export LOOPSAIL_TEST_CLI="$RUNNER_TEMP/loopsail/lib/node_modules/loopsail/bin/loopsail.mjs"
           node --test tests/reliability.test.mjs tests/existing.test.mjs tests/engineering.test.mjs
           cli="$RUNNER_TEMP/loopsail/bin/loopsail"
+          test "$("$cli" --version)" = "$(node bin/loopsail.mjs --version)"
+          "$cli" --help > "$RUNNER_TEMP/packed-help.txt"
+          node bin/loopsail.mjs --help > "$RUNNER_TEMP/source-help.txt"
+          diff -u "$RUNNER_TEMP/source-help.txt" "$RUNNER_TEMP/packed-help.txt"
           "$cli" -C "$RUNNER_TEMP/manual" install --agent manual --yes
           "$cli" create ledger "$RUNNER_TEMP/pocket"
           "$cli" -C "$RUNNER_TEMP/pocket" verify

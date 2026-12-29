@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,existsSync} from 'node:fs';
 import {ledger} from './backend/server.mjs';
 import {randomUUID} from 'node:crypto';
 const server=ledger();
@@ -20,5 +20,11 @@ try{
   assert.equal((await get('/logout',a,{})).status,200);
   assert.equal((await get('/entries',a)).status,401);
   assert.match(readFileSync('frontend/index.html','utf8'),/Add expense/);
-  console.log('PASS | validation, two accounts, session expiry on logout, frontend');
+  const cases=[{id:'ledger.behavior',status:'passed',criteria:[1]}];
+  if(existsSync('README.md')){
+    const docs=readFileSync('README.md','utf8');
+    const complete=/node checks\.mjs/.test(docs)&&/node start\.mjs/.test(docs)&&/Local learning project/.test(docs);
+    cases.push({id:'docs.startup',status:complete?'passed':'skipped',criteria:complete?[2]:[]});
+  }
+  console.log('LOOPSAIL_TESTS '+JSON.stringify({version:2,cases}));
 }finally{server.close();}

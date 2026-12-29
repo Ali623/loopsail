@@ -10,9 +10,27 @@ The repository now targets package version `0.1.2`, matching the next release af
 
 - Built the shared versioned policy and explicit plan approval first. Confirmed both duplicate-order paths and unknown-version handling against an offline installed archive before adding features and refactors.
 - Bug reproduction records one owner-requested result, keeps repair counts intact and protects the reviewed test manifest. Feature plans validate task assignments and require observations at the last contributing task. Refactors preserve passing cases by command and execution mode. Manual completion remains separate from automated release evidence.
-- Windows, Node 26.15.1 and npm 11.21.3 on 2026-12-28. The full suite passed 146 of 152 with zero failures. Five isolation tests and one symlink test skipped. Chromium passed the Ledger smoke test including mobile layout, account separation and dashboard history. Both workflow YAML files parsed locally.
-- Fresh offline package SHA-256 `ae788c7b097350aa6fc97df22d8f2dafb6c3d7c24af300917481a32ed83b0ac3`. All 72 archive entries matched the checkout. The packed reliability, existing-project and engineering tests passed 30 with two Linux skips. Manual install, JS demo, Ledger and both verify runs passed. Ledger correctly failed its checks-only release gate. Scripted benchmarks reached ready with two repairs and five checks each (Ledger 1900 ms, Queue 840 ms, Hours 851 ms). Recompute the digest before distribution.
+- Windows, Node 26.15.1 and npm 11.21.3 on 2026-12-29. The full suite passed 152 of 158 with zero failures. Six tests skipped for Linux isolation/managed execution, Bubblewrap and symlink coverage. Prior Chromium Ledger smoke and cross-platform CI results remain historical evidence, not a rerun in this QA cycle.
+- Historical package QA from 2026-12-28: SHA-256 `ae788c7b097350aa6fc97df22d8f2dafb6c3d7c24af300917481a32ed83b0ac3`. All 72 archive entries matched the checkout. The packed reliability, existing-project and engineering tests passed 30 with two Linux skips. Manual install, JS demo, Ledger and both verify runs passed. Ledger correctly failed its checks-only release gate. Scripted benchmarks reached ready with two repairs and five checks each (Ledger 1900 ms, Queue 840 ms, Hours 851 ms). Recompute the digest before distribution.
 - Test evidence uses eligible file hashes. An unrelated change to an existing test file can also trigger a pause. Environment identity distinguishes host and managed execution. It does not attest to installed dependency versions. The new interactive prompts and live coding assistants still need hands-on validation.
+
+## Latest QA remediation checkpoint (2026-12-29)
+
+The QA report and plan were supplied as summaries in chat; their downloadable consolidated files and original project fixtures are not in this checkout. Work is on branch `release/v0.1.2-metadata`, based on `0afdaab`, and remains uncommitted/unpushed.
+
+- Cleanup now requires explicit `--scope` paths and limits writes to those paths, including Windows-style nested paths. Baseline, retest and rollback behavior remain in place.
+- Ledger and Queue now buffer request bytes before UTF-8 decoding. Hours accepts only ASCII nonnegative whole-minute values and exact two-column rows.
+- The three offline project recipes now emit case-level evidence and pass `gate --strict`. Verification output names readiness separately from passing commands.
+- Missing check executables pause with a prerequisite message and do not consume a repair. Stack detection uses a bounded, symlink-free scan and recognizes common source extensions and nested manifests.
+- The release packaging workflow compares packed and source CLI versions and complete help output.
+
+Final local verification: `npm test` passed 152 of 158, zero failed, six skipped. An offline packed install on Windows matched source version/help, and its fresh JS demo and verification passed. The temporary QA archive was deleted and is not a release artifact.
+
+Still unknown: the exact 61-command matrix and the three supplied independent project suites were not available to rerun. Linux-managed execution, full browser E2E and successful C compilation were not revalidated in this cycle. The generic scripted slug demo reports checks-only because its review has no linked criterion evidence; the three QA-target offline recipes pass strict gates.
+
+### Next action
+
+When authorized, push this tested branch and run the complete Ubuntu/Windows/browser CI. Compare those results with the consolidated QA report and fixtures when available before release approval.
 
 ## Completed existing-project milestone
 
@@ -31,9 +49,7 @@ The offline installer had 70 files matching the checkout. The local test archive
 
 Manual installation and Ledger verification passed. Ledger correctly failed its evidence gate. Ledger, Queue and Hours each reached ready with two repairs and five recorded checks. A synthetic eight-component, 160-file fixture measured approximately 392 ms for inspection, 243 ms for a comparison including the rescan and 15,011 bytes for the serialized snapshot during the full suite. These are local observations only. Both workflow YAML files parsed locally.
 
-## Next action
-
-Use the merged workflows for first-time user validation. Start with the bug-fix wizard and record whether a new user can distinguish a matching reproduction from an ordinary failed check.
+## Later product validation
 
 Observe five first-time users fixing an existing-project defect. Record time to first useful action, where they pause and whether they can explain the result. Live assistant sessions require separate consent. Follow [release checks](.github/RELEASING.md) before distribution.
 

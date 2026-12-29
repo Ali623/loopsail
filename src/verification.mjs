@@ -31,6 +31,7 @@ export async function verify(store, state, timeout, log) {
     reopen(state, 'Previously accepted checks failed.');
     checked(state, runs, revision);
     store.save(state);
+    if(bad.missingExecutable){const issue=state.policy.issue;throw new Stop(issue.reason+' '+issue.action);}
     throw new Stop('Verification failed. '+bad.reason+' '+bad.output+(state.baseline?' Compare with loopsail report --compare.':''));
   }
   guard(state,revision);
