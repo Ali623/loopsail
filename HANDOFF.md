@@ -28,9 +28,21 @@ Final local verification: `npm test` passed 152 of 158, zero failed, six skipped
 
 Still unknown: the exact 61-command matrix and the three supplied independent project suites were not available to rerun. Linux-managed execution, full browser E2E and successful C compilation were not revalidated in this cycle. The generic scripted slug demo reports checks-only because its review has no linked criterion evidence; the three QA-target offline recipes pass strict gates.
 
+## Platform confidence implementation checkpoint (2026-12-29)
+
+Implementation is in progress on branch `feat/platform-confidence`, stacked on the documentation plan branch for PR #19. The package now requires Node 22. CI keeps the existing required check names temporarily and adds a Windows/macOS/Linux matrix on Node 22, 24 and 26. The new job packs and installs LoopSail offline, compares source and packed version/help, and runs an offline Manual demo. Managed execution remains Linux/Bubblewrap-only.
+
+- Windows process handling now rejects `.cmd`/`.bat` launchers instead of invoking them through an implicit shell. Missing/unsupported check launchers pause with an actionable message without consuming a repair. Windows timeout cleanup attempts to terminate the full process tree.
+- Proposal paths now accept Unicode letters and combining marks while retaining traversal, sensitive-file, link and Windows device-name protections.
+- Added regression cases for Unicode/space paths, Windows device names and junction parents, unsupported batch launchers, and timeout child cleanup.
+- Local Windows validation on Node 26.15.1: `npm test` passed 159, skipped 6, failed 0 (165 total). Skips are platform-specific Linux managed/isolation and direct symlink cases.
+- A fresh packed archive (`loopsail-0.1.2.tgz`) installed offline in a disposable directory. Packed/source version and help matched; packed `guide`, offline demo and verification completed. The demo's expected result is checks-only, since its scripted review has no criterion-linked evidence.
+
+Still pending: hosted Windows/macOS/Linux results for Node 22/24/26; review on actual macOS/Linux hosts; updating the live GitHub required checks after the additive matrix is stable; five consented first-use sessions; and the unavailable original QA report/fixtures. The current live ruleset must not be bypassed. Existing Node 20 required jobs are retained only for live check-name compatibility, not as a supported-runtime claim. Do not claim platform parity before hosted matrix success.
+
 ### Next action
 
-Review the proposed [platform confidence and first-use plan](PRODUCT_IMPROVEMENT_PLAN.md) before implementation. Separately, compare the prior QA results with the consolidated report and original fixtures if they become available; those files were not in this checkout, so its independent acceptance criteria remain unverified.
+Run the feature branch CI matrix. Fix any OS-specific failures, then review the concrete results and open/update the implementation PR against the platform-plan branch. After the matrix is stable, the repository owner must update the live required-check ruleset and its snapshot before retiring old check names. Recruit participants for the five-session study before making usability claims. The original independent QA acceptance criteria remain unverified until the report and fixtures are available.
 
 ## Completed existing-project milestone
 

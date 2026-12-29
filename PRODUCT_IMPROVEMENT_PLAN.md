@@ -1,6 +1,6 @@
 # LoopSail product improvement plan
 
-**Status:** Proposed for owner review; no product behavior changes are included here.
+**Status:** Accepted for implementation. Platform confidence work is in progress; hosted cross-platform CI and five-session user validation remain pending.
 **Prepared:** 2026-12-29
 **Next milestone:** Platform confidence and first-use validation
 
@@ -34,8 +34,8 @@ Sources: [Stack Overflow Developer Survey 2026](https://survey.stackoverflow.co/
 
 ## Current engineering findings
 
-1. **The requested OS promise is not yet demonstrated.** The current CI covers Ubuntu and Windows on Node 20, 22, and 24. It does not cover macOS. Browser smoke runs on Ubuntu, and managed isolation has a separate Linux/Bubblewrap job.
-2. **The runtime floor is stale.** `package.json` and the README claim Node 20+, and CI tests Node 20. Node 20 is End-of-Life; Node 22, 24, and 26 are currently listed as LTS by the [Node.js release schedule](https://nodejs.org/en/about/previous-releases). The project should decide and document an LTS-only support policy, likely moving the minimum to Node 22 and testing 22/24/26.
+1. **The requested OS promise is not yet demonstrated.** Before this implementation, CI covered Ubuntu and Windows on Node 20, 22, and 24. The implementation adds a separate Windows, macOS and Linux matrix on Node 22, 24 and 26; hosted results are still pending. Browser smoke runs on Ubuntu, and managed isolation has a separate Linux/Bubblewrap job.
+2. **The runtime floor is stale.** `package.json` and the README previously claimed Node 20+, and the original required CI matrix includes Node 20 for check-name compatibility. Node 20 is End-of-Life; Node 22, 24, and 26 are currently listed as LTS by the [Node.js release schedule](https://nodejs.org/en/about/previous-releases). The implementation sets the package minimum to Node 22 and adds a Node 22/24/26 platform matrix. The existing Node 20 jobs remain temporarily until the live branch ruleset is migrated.
 3. **Windows command launching needs explicit coverage.** `src/process.mjs` special-cases npm but invokes other commands with `shell: false`. Windows package-manager shims and `.cmd` files can behave differently from Unix executables. Do not solve this by enabling a shell globally; preserve argument boundaries and test any supported launcher.
 4. **Interactive and filesystem differences are material.** Raw terminal input, Ctrl-C, process-tree timeouts, path separators, Unicode and spaces in paths, line endings, symlinks/junctions, and executable discovery can differ by OS. Windows currently skips one symlink-parent safety test.
 5. **Managed execution must remain fail-closed.** `src/managed.mjs` deliberately requires Linux and `/usr/bin/bwrap`. Host/manual support on three OSes does not imply isolated agent execution on three OSes. Do not fall back to host execution when a sandbox is unavailable.
@@ -58,7 +58,7 @@ Sources: [Stack Overflow Developer Survey 2026](https://survey.stackoverflow.co/
 ### Goals
 
 - Establish a truthful, testable support contract for the core CLI, packed installer, Manual workflow, and host checks on Windows, macOS, and Linux.
-- Test supported, maintained Node LTS releases. Based on the current release schedule, target Node 22, 24, and 26; remove Node 20 from the support claim after the package engine and docs are updated.
+- Test supported, maintained Node LTS releases. Based on the current release schedule, target Node 22, 24, and 26. The package engine and user-facing docs now set Node 22 as the minimum; legacy Node 20 jobs remain only until live required checks are migrated.
 - Make platform-specific behavior fail clearly and safely. Managed execution continues to require Linux and Bubblewrap.
 - Observe where real users get stuck before changing the onboarding flow or adding more commands.
 
@@ -98,11 +98,10 @@ Treat five sessions as exploratory evidence, not a statistically representative 
 
 ## Delivery sequence
 
-1. **Owner review:** agree on the platform contract and Node 22 minimum; this plan makes no product change yet.
-2. **Platform support PR:** update runtime policy/docs, add macOS and Node 26 CI, packed install and smoke coverage, and fix only reproduced defects.
-3. **User observation:** run the five sessions using the now-supported core workflow; record results without participant or project secrets.
-4. **Usability/evidence PR:** address the highest-impact repeated blocker; retain explicit evidence limits and existing approval boundaries.
-5. **Reassess:** decide whether command metadata consolidation, large-project performance, or portable managed execution merits its own plan.
+1. **Platform support PR:** implementation is underway. Runtime policy, platform-specific process and filesystem cases, and packed install/offline smoke coverage are in the feature branch. Hosted results on Windows, macOS and Linux for Node 22/24/26 are pending.
+2. **User observation:** run the five sessions after the platform matrix is green; record results without participant or project secrets. Participants have not yet been recruited.
+3. **Usability/evidence PR:** use the sessions to choose the highest-impact repeated blocker; retain explicit evidence limits and existing approval boundaries.
+4. **Reassess:** decide whether command metadata consolidation, large-project performance, or portable managed execution merits its own plan.
 
 Keep changes reviewable and independently testable. Do not combine a new sandbox backend, remote team service, broad security scanner, or provider expansion with the platform parity work.
 

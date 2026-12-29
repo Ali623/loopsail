@@ -218,9 +218,11 @@ export function checked(s, results, fingerprint, manual = null, manifest) {
   ensure(['check','final'].includes(s.stage), 'A check is not due. Run loopsail next.');
   if(s.baseline)s.latest={revision:fingerprint,...outcome(s.checks,results,manual?'manual':environment(s))};
   const failed = results.find(r => !r.passed);
-  if (failed?.missingExecutable) {
+  if (failed?.missingExecutable || failed?.unsupportedLauncher) {
     const executable=failed.argv?.[0] ?? failed.command;
-    const issue={reason:'Required check program is unavailable: '+executable+'.',action:'Install it or revise the trusted check, then approve and rerun verification.'};
+    const issue=failed.unsupportedLauncher
+      ? {reason:'Windows batch launcher cannot be run without a shell: '+executable+'.',action:'Use the underlying native executable or interpreter, or explicitly configure a trusted shell command, then rerun verification.'}
+      : {reason:'Required check program is unavailable: '+executable+'.',action:'Install it or revise the trusted check, then approve and rerun verification.'};
     s.policy ??= {};
     s.policy.issue=issue;
     record(s,'workflow-paused',issue.reason,{issue});

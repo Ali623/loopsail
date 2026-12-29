@@ -68,6 +68,38 @@ jobs:
         run: node bin/loopsail.mjs demo c-sample --lang c
       - if: runner.os == 'Linux'
         run: node bin/loopsail.mjs -C c-sample verify
+  platform:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        node: [22, 24, 26]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm test
+      - name: Install and verify the packed CLI offline
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$(node -e 'process.stdout.write(require("node:fs").mkdtempSync(require("node:path").join(process.env.RUNNER_TEMP, "loopsail-platform-")))')"
+          package_file="$(npm pack --silent --pack-destination "$dest")"
+          npm install --prefix "$dest/install" --offline --ignore-scripts --no-audit --no-fund "$dest/$package_file"
+          cli="$dest/install/node_modules/loopsail/bin/loopsail.mjs"
+          test "$(node "$cli" --version)" = "$(node bin/loopsail.mjs --version)"
+          node "$cli" --help > "$dest/packed-help.txt"
+          node bin/loopsail.mjs --help > "$dest/source-help.txt"
+          cmp "$dest/source-help.txt" "$dest/packed-help.txt"
+          LOOPSAIL_TEST_CLI="$cli" node --test tests/reliability.test.mjs tests/existing.test.mjs tests/engineering.test.mjs
+          node "$cli" guide
+          node "$cli" -C "$dest/setup" install --agent manual --yes
+          node "$cli" demo "$dest/demo"
+          node "$cli" -C "$dest/demo" verify
   isolation:
     runs-on: ubuntu-22.04
     timeout-minutes: 15

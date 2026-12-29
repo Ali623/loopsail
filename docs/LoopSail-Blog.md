@@ -36,7 +36,7 @@ After confirming the feature branch, I enter `/loopsail build` to implement the 
 
 Pocket Ledger is a small expense tracker bundled with LoopSail. You can try it without an AI account. The demo uses a script for the edits and review, and runs real tests against the app.
 
-With Node.js 20 or newer and npm installed, download **loopsail.tgz** from [GitHub Releases](https://github.com/Ali623/loopsail/releases). Open a terminal in your download folder and run
+With Node.js 22 or newer and npm installed, download **loopsail.tgz** from [GitHub Releases](https://github.com/Ali623/loopsail/releases). Open a terminal in your download folder and run
 
 ```sh
 npm install -g ./loopsail.tgz
