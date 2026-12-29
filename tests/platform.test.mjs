@@ -20,7 +20,7 @@ test('process execution preserves argv and cwd for Unicode paths with spaces',as
   const code='process.stdout.write(JSON.stringify({args:process.argv.slice(1),cwd:process.cwd()}))';
   const result=await execute(root,[process.execPath,'-e',code,...expected],'',5);
   assert.equal(result.passed,true,result.stderr);
-  assert.deepEqual(JSON.parse(result.stdout),{args:expected,cwd:root});
+  assert.deepEqual(JSON.parse(result.stdout),{args:expected,cwd:fs.realpathSync(root)});
 });
 
 test('timeouts terminate the process tree instead of leaving child work running',async t=>{
