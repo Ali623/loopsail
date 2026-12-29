@@ -34,7 +34,7 @@ Sources: [Stack Overflow Developer Survey 2026](https://survey.stackoverflow.co/
 
 ## Current engineering findings
 
-1. **The requested OS promise is not yet demonstrated.** Before this implementation, CI covered Ubuntu and Windows on Node 20, 22, and 24. The implementation adds a separate Windows, macOS and Linux matrix on Node 22, 24 and 26; hosted results are still pending. Browser smoke runs on Ubuntu, and managed isolation has a separate Linux/Bubblewrap job.
+1. **The requested OS promise is not yet fully demonstrated.** The added matrix passes on Windows and Linux for Node 22, 24 and 26, and on macOS with Node 22. macOS Node 24 and 26 checks are still pending. Browser smoke and the separate Linux/Bubblewrap isolation job pass.
 2. **The runtime floor is stale.** `package.json` and the README previously claimed Node 20+, and the original required CI matrix includes Node 20 for check-name compatibility. Node 20 is End-of-Life; Node 22, 24, and 26 are currently listed as LTS by the [Node.js release schedule](https://nodejs.org/en/about/previous-releases). The implementation sets the package minimum to Node 22 and adds a Node 22/24/26 platform matrix. The existing Node 20 jobs remain temporarily until the live branch ruleset is migrated.
 3. **Windows command launching needs explicit coverage.** `src/process.mjs` special-cases npm but invokes other commands with `shell: false`. Windows package-manager shims and `.cmd` files can behave differently from Unix executables. Do not solve this by enabling a shell globally; preserve argument boundaries and test any supported launcher.
 4. **Interactive and filesystem differences are material.** Raw terminal input, Ctrl-C, process-tree timeouts, path separators, Unicode and spaces in paths, line endings, symlinks/junctions, and executable discovery can differ by OS. Windows currently skips one symlink-parent safety test.
@@ -93,7 +93,7 @@ The five-participant qualitative study is deferred by the owner and is not part 
 
 ## Delivery sequence
 
-1. **Platform support PR:** implementation is underway. Runtime policy, platform-specific process and filesystem cases, and packed install/offline smoke coverage are in the feature branch. Hosted results on Windows, macOS and Linux for Node 22/24/26 are pending.
+1. **Platform support PR:** implementation is in PR #20, now targeting `main`. Runtime policy, platform-specific process and filesystem cases, and packed install/offline smoke coverage are implemented. Windows/Linux Node 22/24/26 and macOS Node 22 pass; macOS Node 24/26 are pending.
 2. **Reassess:** after the platform matrix is green, decide whether command metadata consolidation, large-project performance, portable managed execution, or user research merits a separate plan.
 
 Keep changes reviewable and independently testable. Do not combine a new sandbox backend, remote team service, broad security scanner, or provider expansion with the platform parity work.
