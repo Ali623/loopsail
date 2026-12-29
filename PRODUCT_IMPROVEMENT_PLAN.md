@@ -1,14 +1,14 @@
 # LoopSail product improvement plan
 
-**Status:** Proposed for owner review; no product behavior changes are included here.
+**Status:** Accepted for implementation. Platform confidence work is in progress. First-use participant research is deferred to a future milestone.
 **Prepared:** 2026-12-29
-**Next milestone:** Platform confidence and first-use validation
+**Next milestone:** Platform confidence
 
 ## Decision summary
 
 LoopSail already has broad workflow coverage: onboarding, planning and approval, task loops, checks and review, saved context, evidence gates, existing-project inspection, offline/manual use, local team worktrees, and a Linux managed runner. The next investment should prove that people can use the existing workflow reliably and understand its evidence before adding another broad workflow stage.
 
-Prioritize the supported runtime and core CLI across Windows, macOS, and Linux. In the same milestone, observe real first-use sessions and use what people do and misunderstand to shape later onboarding and evidence-display changes. Managed isolation remains Linux-only until separate Windows and macOS designs meet an explicit security threat model.
+Prioritize the supported runtime and core CLI across Windows, macOS, and Linux. Defer participant research and onboarding changes to a future milestone. Managed isolation remains Linux-only until separate Windows and macOS designs meet an explicit security threat model.
 
 ## What the repository contains
 
@@ -34,8 +34,8 @@ Sources: [Stack Overflow Developer Survey 2026](https://survey.stackoverflow.co/
 
 ## Current engineering findings
 
-1. **The requested OS promise is not yet demonstrated.** The current CI covers Ubuntu and Windows on Node 20, 22, and 24. It does not cover macOS. Browser smoke runs on Ubuntu, and managed isolation has a separate Linux/Bubblewrap job.
-2. **The runtime floor is stale.** `package.json` and the README claim Node 20+, and CI tests Node 20. Node 20 is End-of-Life; Node 22, 24, and 26 are currently listed as LTS by the [Node.js release schedule](https://nodejs.org/en/about/previous-releases). The project should decide and document an LTS-only support policy, likely moving the minimum to Node 22 and testing 22/24/26.
+1. **The requested OS promise is not yet fully demonstrated.** The added matrix passes on Windows and Linux for Node 22, 24 and 26, and on macOS with Node 22. macOS Node 24 and 26 checks are still pending. Browser smoke and the separate Linux/Bubblewrap isolation job pass.
+2. **The runtime floor is stale.** `package.json` and the README previously claimed Node 20+, and the original required CI matrix includes Node 20 for check-name compatibility. Node 20 is End-of-Life; Node 22, 24, and 26 are currently listed as LTS by the [Node.js release schedule](https://nodejs.org/en/about/previous-releases). The implementation sets the package minimum to Node 22 and adds a Node 22/24/26 platform matrix. The existing Node 20 jobs remain temporarily until the live branch ruleset is migrated.
 3. **Windows command launching needs explicit coverage.** `src/process.mjs` special-cases npm but invokes other commands with `shell: false`. Windows package-manager shims and `.cmd` files can behave differently from Unix executables. Do not solve this by enabling a shell globally; preserve argument boundaries and test any supported launcher.
 4. **Interactive and filesystem differences are material.** Raw terminal input, Ctrl-C, process-tree timeouts, path separators, Unicode and spaces in paths, line endings, symlinks/junctions, and executable discovery can differ by OS. Windows currently skips one symlink-parent safety test.
 5. **Managed execution must remain fail-closed.** `src/managed.mjs` deliberately requires Linux and `/usr/bin/bwrap`. Host/manual support on three OSes does not imply isolated agent execution on three OSes. Do not fall back to host execution when a sandbox is unavailable.
@@ -53,14 +53,14 @@ Sources: [Stack Overflow Developer Survey 2026](https://survey.stackoverflow.co/
 | P3 | Add Windows/macOS managed execution | Could make managed roles available beyond Linux | High security and maintenance risk; platform isolation primitives differ | Separate threat-model and architecture project; no host fallback |
 | P3 | Remote coordination, more provider integrations, broader dependency/security scanning, larger context limits | Could help some teams and large projects | High scope; user demand and safe operating model are unproven | Defer; measure demand first |
 
-## Selected milestone: platform confidence and first-use validation
+## Selected milestone: platform confidence
 
 ### Goals
 
 - Establish a truthful, testable support contract for the core CLI, packed installer, Manual workflow, and host checks on Windows, macOS, and Linux.
-- Test supported, maintained Node LTS releases. Based on the current release schedule, target Node 22, 24, and 26; remove Node 20 from the support claim after the package engine and docs are updated.
+- Test supported, maintained Node LTS releases. Based on the current release schedule, target Node 22, 24, and 26. The package engine and user-facing docs now set Node 22 as the minimum; legacy Node 20 jobs remain only until live required checks are migrated.
 - Make platform-specific behavior fail clearly and safely. Managed execution continues to require Linux and Bubblewrap.
-- Observe where real users get stuck before changing the onboarding flow or adding more commands.
+- Keep onboarding changes and participant research out of this milestone.
 
 ### Work packages
 
@@ -79,30 +79,22 @@ Sources: [Stack Overflow Developer Survey 2026](https://survey.stackoverflow.co/
 - Confirm unsupported managed mode refuses to start any project command and does not silently switch to host execution.
 - Keep provider-specific live compatibility claims separate; a CLI smoke test does not certify external assistants.
 
-#### 3. Observe first-use journeys
+#### 3. First-use observation (deferred)
 
-Run a small, consented qualitative study with five first-time participants. Include people new to software development or domain experts, intermediate developers, and an experienced maintainer. Use disposable/synthetic or participant-approved projects. Do not collect telemetry or private project contents.
-
-Give participants two tasks: start and verify a small new project, and inspect/resume a small existing project with one known failing check. Observe without teaching them the commands. Record time to first useful action, where they pause or choose the wrong action, recovery after a failed check/session restart, and whether they can explain what the evidence does and does not establish.
-
-Treat five sessions as exploratory evidence, not a statistically representative result. Fix the highest-impact repeated blocker, then retest with new participants.
-
+The five-participant qualitative study is deferred by the owner and is not part of this platform-confidence milestone or its release acceptance criteria. Revisit it in a separate product-research milestone when participant recruitment is practical.
 ### Acceptance criteria
 
 - CI is green on Windows, macOS, and Linux for each supported Node LTS line, including packed install and fresh offline/manual smoke.
 - The support matrix distinguishes validated core behavior from Linux-only managed execution and from unvalidated live provider behavior.
 - Cross-platform tests cover process invocation, terminal fallback, paths/line endings, and safety-critical file behavior. Any unsupported combination has an actionable explanation and fails closed.
 - No model output can enable a shell, choose a provider implicitly, skip a check, weaken independent tests, or cross approved write scopes as part of a platform fix.
-- The five-session report records task outcomes, time-to-first-useful-action, repeated blockers, evidence comprehension, and follow-up changes. Do not claim general usability from this sample.
-- The owner reviews the before/after evidence and updates the roadmap before expanding managed execution or adding broad feature work.
+- First-use research is deferred; this milestone makes no usability claims.
+- The owner reviews the before/after platform evidence and updates the roadmap before expanding managed execution or adding broad feature work.
 
 ## Delivery sequence
 
-1. **Owner review:** agree on the platform contract and Node 22 minimum; this plan makes no product change yet.
-2. **Platform support PR:** update runtime policy/docs, add macOS and Node 26 CI, packed install and smoke coverage, and fix only reproduced defects.
-3. **User observation:** run the five sessions using the now-supported core workflow; record results without participant or project secrets.
-4. **Usability/evidence PR:** address the highest-impact repeated blocker; retain explicit evidence limits and existing approval boundaries.
-5. **Reassess:** decide whether command metadata consolidation, large-project performance, or portable managed execution merits its own plan.
+1. **Platform support PR:** implementation is in PR #20, now targeting `main`. Runtime policy, platform-specific process and filesystem cases, and packed install/offline smoke coverage are implemented. Windows/Linux Node 22/24/26 and macOS Node 22 pass; macOS Node 24/26 are pending.
+2. **Reassess:** after the platform matrix is green, decide whether command metadata consolidation, large-project performance, portable managed execution, or user research merits a separate plan.
 
 Keep changes reviewable and independently testable. Do not combine a new sandbox backend, remote team service, broad security scanner, or provider expansion with the platform parity work.
 
@@ -116,4 +108,4 @@ Keep changes reviewable and independently testable. Do not combine a new sandbox
 
 ## Review outcome to record
 
-Before implementation, record the accepted Node support floor, OS/capability matrix, CI budget, session recruitment/task plan, and any changes the owner wants. Keep the current developer-preview status until the acceptance criteria are met.
+Keep the current developer-preview status until the platform acceptance criteria are met. Participant research requires a separate future decision.

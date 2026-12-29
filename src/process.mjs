@@ -21,7 +21,37 @@ function nativeCommand(command) {
   return command;
 }
 
+function windowsBatchLauncher(command) {
+  return process.platform === 'win32' && ['.cmd','.bat'].includes(path.win32.extname(command[0]).toLowerCase());
+}
+
+function terminate(child) {
+  const direct = () => { try { child.kill('SIGKILL'); } catch { /* already stopped */ } };
+  if (process.platform !== 'win32' || !child.pid) {
+    try {
+      if (process.platform !== 'win32' && child.pid) process.kill(-child.pid, 'SIGKILL');
+      else direct();
+    } catch { /* already stopped */ }
+    return;
+  }
+  const systemRoot = process.env.SystemRoot || process.env.WINDIR;
+  const taskkill = systemRoot && path.join(systemRoot, 'System32', 'taskkill.exe');
+  if (!taskkill || !fs.existsSync(taskkill)) return direct();
+  let finished = false;
+  const fallback = setTimeout(() => { if (!finished) direct(); }, 1000);
+  const killer = spawn(taskkill, ['/PID', String(child.pid), '/T', '/F'], {
+    shell: false, windowsHide: true, stdio: 'ignore'
+  });
+  killer.once('error', () => { finished = true; clearTimeout(fallback); direct(); });
+  killer.once('close', code => { finished = true; clearTimeout(fallback); if (code !== 0) direct(); });
+}
+
 export function execute(root, raw, input, seconds, env = process.env) {
+  if (windowsBatchLauncher(raw)) return Promise.resolve({
+    stdout: '', stderr: '', reports: [readResults(''), readResults('')], passed: false,
+    reason: 'Windows .cmd/.bat launchers are not run directly because LoopSail keeps shell=false. Use a native executable or interpreter, or explicitly configure a trusted shell command.',
+    unsupportedLauncher: true, durationMs: 0
+  });
   const [file, ...args] = nativeCommand(raw);
   return new Promise((resolve) => {
     let stdout = '', stderr = '', failure = '', ended = false;
@@ -32,10 +62,7 @@ export function execute(root, raw, input, seconds, env = process.env) {
     function stop(why) {
       if (failure || ended) return;
       failure = why;
-      try {
-        if (process.platform !== 'win32' && child.pid) process.kill(-child.pid, 'SIGKILL');
-        else child.kill('SIGKILL');
-      } catch { /* already stopped */ }
+      terminate(child);
     }
     const timer = setTimeout(() => stop('timeout after ' + seconds + 's'), seconds * 1000);
     function done(code, signal) {
@@ -82,7 +109,7 @@ export async function runChecks(commands, runCommand, log) {
       (new Set(ids).size !== ids.length ? 'duplicate test case ID' : '');
     const passed = run.passed && !failure;
     const invalid=reports.some(r=>r.failure && r.failure!=='reported test failures') || new Set(ids).size!==ids.length;
-    results.push({ ...(invalid?{invalid:true}:{}), ...(run.missingExecutable?{missingExecutable:true}:{}), command, argv:[...cmd], tests, passed,
+    results.push({ ...(invalid?{invalid:true}:{}), ...(run.missingExecutable?{missingExecutable:true}:{}), ...(run.unsupportedLauncher?{unsupportedLauncher:true}:{}), command, argv:[...cmd], tests, passed,
       reason:run.passed && failure ? failure : run.reason,
       durationMs:run.durationMs, output:passed ? '' : output });
     if (!passed) break;

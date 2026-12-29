@@ -1,8 +1,10 @@
 # Merging into main
 
 Open a pull request from a feature branch. Update it with the latest main,
-resolve review conversations and wait for the browser job and all six
-Windows and Linux test jobs. The owner performs the merge on GitHub.
+resolve review conversations and wait for the browser job, all six current
+Windows and Linux required checks, and all nine platform matrix jobs for
+Windows, macOS and Linux on Node 22, 24 and 26. The owner performs the merge
+on GitHub.
 
 Two active rulesets apply together. The files here are snapshots for review.
 Editing them does not update GitHub settings.
@@ -15,6 +17,13 @@ Editing them does not update GitHub settings.
   requires the seven GitHub Actions checks with an up-to-date branch,
   blocks deletion and force pushes and has no bypass actors. See [rulesets/gate.json](rulesets/gate.json).
   No second reviewer is required for the owner's own work.
+
+The old Node 20 matrix jobs remain temporarily because their check names are required by the live ruleset. They are compatibility jobs and do not claim Node 20 support.
+
+The current test check names remain in the live ruleset while the new platform
+matrix is additive. After the new matrix is stable, update the live
+ruleset and [rulesets/gate.json](rulesets/gate.json) to require its checks before
+retiring old check names.
 
 Before renaming a job or changing the Node matrix, run the replacement
 checks alongside the current checks. Update the live required checks

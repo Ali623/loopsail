@@ -90,7 +90,7 @@ LoopSail accepts an executable plus arguments. It never evaluates command text r
 | Swift or Flutter | `swift test` or `flutter test` |
 | Other or mixed stacks | Supply your own test executable, interpreter or multiple checks. |
 
-These are examples, not claims that every toolchain has been tested. On Windows prefer native executables or an explicit interpreter for scripts. The CLI handles npm installed alongside Node. Other command wrappers such as .cmd launchers may require an explicit interpreter or a custom driver.
+These are examples, not claims that every toolchain has been tested. On Windows, LoopSail rejects `.cmd` and `.bat` check launchers while keeping `shell: false`. Prefer the underlying native executable or an explicit interpreter. A reviewed project script or explicitly configured trusted shell command can handle shell-specific work. The CLI handles npm installed alongside Node.
 
 ## Exit codes
 

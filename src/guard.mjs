@@ -10,6 +10,7 @@ const skip=new Set(['.git','.hg','.svn','.loopsail','.loopsail-kit','.edai','nod
 const hidden=/(^\.|^(?:env|keyfile|private|service[-_]?account|secret|credentials?)(?:[-_.]|$)|^(?:id_rsa|id_ed25519|credentials|secrets?|auth|tokens?)(?:\.|$)|\.(?:key|pem|p12|pfx|crt|kdbx|sqlite3?|db|log|pyc)$)/i;
 export const secret=/-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----|(?:password|token|secret|api[_-]?key)["']?\s*[:=]\s*["'][^"'$\s]{8,}["']|\b(?:ghp_|github_pat_|sk-live-|sk-proj-)[a-zA-Z0-9_-]{12,}/i;
 const protectedFile=/^(?:AGENTS|CLAUDE|GEMINI|LoopSail|CONVENTIONS)\.md$/i;
+const safeComponent=/^[\p{L}\p{N}_@+][\p{L}\p{N}\p{M}._ @+-]*$/u;
 // Shared traversal keeps eligibility rules identical for inventories and search.
 export function* sourceEntries(root, scopes=[]) {
   function* walk(dir) {
@@ -70,7 +71,7 @@ export function output(root,key){
   const parts=key.split('/');
   let dir=root;
   for(const name of parts){
-    ensure(/^[a-zA-Z0-9_@+][-a-zA-Z0-9_. @+]*$/.test(name)&&!/[. ]$/.test(name)&&!skip.has(name)&&!hidden.test(name)&&!protectedFile.test(name)&&!/^(?:nul|prn|aux|con|com\d|lpt\d)(\.|$)/i.test(name),'Unsafe component '+name);
+    ensure(safeComponent.test(name)&&!/[. ]$/.test(name)&&!skip.has(name)&&!hidden.test(name)&&!protectedFile.test(name)&&!/^(?:nul|prn|aux|con|com[1-9Â¹Â²Â³]|lpt[1-9Â¹Â²Â³])(\.|$)/i.test(name),'Unsafe component '+name);
     dir=path.join(dir,name);
     if(exists(dir)) {
       const st=fs.lstatSync(dir);
