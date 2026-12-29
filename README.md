@@ -14,7 +14,7 @@ You start with an idea. A few prompts later, files are everywhere, tests are mis
 
 I built LoopSail to give that process some structure. It helps you plan a project, build it one task at a time, run real checks, review the result and fix what breaks. The workflow history stays in your project, so you can pick up where you left off.
 
-**[Download LoopSail](../../releases)** · [Get started](#get-started) · [Run the demo](#see-the-loop-in-action) · [Assistant setup](#bring-your-own-coding-assistant) · [Contributing](https://github.com/Ali623/loopsail/blob/main/CONTRIBUTING.md)
+**[Download LoopSail](../../releases)** | [Get started](#get-started) | [Run the demo](#see-the-loop-in-action) | [Assistant setup](#bring-your-own-coding-assistant) | [Contributing](https://github.com/Ali623/loopsail/blob/main/CONTRIBUTING.md)
 
 ## See the loop in action
 
