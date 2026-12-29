@@ -1,6 +1,6 @@
 # LoopSail engineering status
 
-Read [the engineering handoff](HANDOFF.md) for completed work and validation limits. The [reliability plan](WORKFLOW_RELIABILITY_PLAN.md) merged in PR #12. The [existing-project plan](EXISTING_PROJECTS_PLAN.md) merged in PR #13. The [engineering workflows plan](ENGINEERING_WORKFLOWS_PLAN.md) is implemented on the feature branch.
+Read [the engineering handoff](HANDOFF.md) for completed work and validation limits. The [reliability plan](WORKFLOW_RELIABILITY_PLAN.md) merged in PR #12, the [existing-project plan](EXISTING_PROJECTS_PLAN.md) in PR #13, and the [engineering workflows plan](ENGINEERING_WORKFLOWS_PLAN.md) in PR #14. The next proposed milestone is [platform confidence and first-use validation](PRODUCT_IMPROVEMENT_PLAN.md); it is a plan only and has not changed product behavior.
 
 This file supersedes the earlier concept roadmap for this checkout. The command reference describes the implemented behavior.
 
@@ -16,8 +16,11 @@ This file supersedes the earlier concept roadmap for this checkout. The command 
 | Full stack | Ledger frontend, API, local component snapshots and previous snapshot selection, local health observations | Durable production services, authenticated cloud deployments, migration and rollback automation |
 | Team | Feature branch guidance, local Git claims and worktrees, plan export, workspace revision and contract labels | Authenticated distributed scheduling, remote synchronization, merge and API compatibility gates |
 | Ecosystem | Driver and worker protocols, revision-bound external findings, local reports, browser smoke job and scripted timings | Full plugin SDK, virtual users, background monitoring, comparative benchmarks |
+| Platform confidence | Windows and Linux CI on Node 20/22/24; Linux Bubblewrap isolation job; offline Manual workflow | macOS coverage; current Node LTS policy; platform-specific process and filesystem cases; observed first-use journeys. See [the proposed plan](PRODUCT_IMPROVEMENT_PLAN.md). |
 
 ## Recommended release order
+
+Before expanding features or claiming Windows/macOS/Linux parity, review and complete the [platform confidence and first-use plan](PRODUCT_IMPROVEMENT_PLAN.md). It separates host/Manual support from Linux-only managed execution.
 
 1. Run the [release checklist](.github/RELEASING.md) and keep the developer preview label. Verify package name ownership before any publication.
 2. Run live, consented smoke tasks with a small project for each named adapter. Log CLI version, OS, authentication path, role handoff, before and after hashes, workflow failures, cancellation and credential handling. Publish compatibility only after a pass.

@@ -30,7 +30,7 @@ Still unknown: the exact 61-command matrix and the three supplied independent pr
 
 ### Next action
 
-Next, compare the passing CI and local results with the consolidated QA report and original fixtures when available. The summarized report says high-priority defects must be resolved, but its source files and fixtures were not supplied here. Review those independent suites before claiming the report acceptance criteria are fully verified.
+Review the proposed [platform confidence and first-use plan](PRODUCT_IMPROVEMENT_PLAN.md) before implementation. Separately, compare the prior QA results with the consolidated report and original fixtures if they become available; those files were not in this checkout, so its independent acceptance criteria remain unverified.
 
 ## Completed existing-project milestone
 
