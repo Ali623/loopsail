@@ -1,5 +1,13 @@
 # Changes
 
+## v0.1.2
+
+- Add opt-in bug-fix workflows that record expected and observed behavior, reproduce identified failing cases and require those cases to pass after repair.
+- Add feature task mappings with criterion-level review evidence.
+- Add refactor baselines that track passing cases through verification.
+- Preserve workflow policy across sessions and keep manual observations distinct from automated results.
+- Include the release checklist in the packed CLI and correct its protected-branch guidance.
+
 ## Developer preview
 
 - Install a project-specific integration, switch the selected assistant and preserve local instructions.

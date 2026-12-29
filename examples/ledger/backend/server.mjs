@@ -17,9 +17,9 @@ export function ledger(origin='http://127.0.0.1:4173'){
     if(req.method==='OPTIONS')return send(204,{});
     if(req.url==='/health')return send(200,{ok:true});
     try{
-      let content='';
-      for await(const chunk of req){content+=chunk;if(content.length>4096)return send(413,{error:'Too large'});}
-      const body=JSON.parse(content||'{}');
+      const chunks=[];let size=0;
+      for await(const chunk of req){size+=chunk.length;if(size>4096)return send(413,{error:'Too large'});chunks.push(chunk);}
+      const body=JSON.parse(Buffer.concat(chunks).toString('utf8')||'{}');
       if(!body||typeof body!=='object')throw new Error();
       if(['/signup','/login'].includes(req.url)&&req.method==='POST'){
         const {name,password}=body;

@@ -113,9 +113,11 @@ test('Clean can detect without editing and restore a failed change',t=>{
   write('index.js','const x = 1;   \n');
   write('check.mjs',"import fs from 'node:fs'; if(!fs.readFileSync('index.js','utf8').includes('   '))process.exit(1);");
   assert.match(exec(['rescue']),/trailing whitespace/);
-  exec(['clean','--apply','--yes','--check','node check.mjs'],1);
+  exec(['clean','--apply','--yes','--scope','index.js','--check','node check.mjs'],1);
   assert.equal(fs.readFileSync(p('index.js'),'utf8'),'const x = 1;   \n');
-  exec(['clean','--apply','--yes','--check','node --version']);
+  exec(['clean','--apply','--yes','--check','node --version'],2);
+  assert.equal(fs.readFileSync(p('index.js'),'utf8'),'const x = 1;   \n');
+  exec(['clean','--apply','--yes','--scope','index.js','--check','node --version']);
   assert.equal(fs.readFileSync(p('index.js'),'utf8'),'const x = 1;\n');
 });
 test('Matching declared contracts across workspace components',t=>{
@@ -149,6 +151,7 @@ for(const recipe of ['ledger','queue','hours'])test('Offline '+recipe+' repairs 
   assert.equal(s.tasks.reduce((n,k)=>n+k.fixes,0),2);
   assert.ok(fs.existsSync(p('.loopsail-kit/report.html')));
   exec(['verify']);
+  assert.equal(JSON.parse(exec(['gate','--strict'])).passed,true);
   if(recipe==='ledger'){
     for(const id of ['frontend','backend']){
       assert.equal(JSON.parse(exec(['deploy',id])).preview,true);

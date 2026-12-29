@@ -218,6 +218,14 @@ export function checked(s, results, fingerprint, manual = null, manifest) {
   ensure(['check','final'].includes(s.stage), 'A check is not due. Run loopsail next.');
   if(s.baseline)s.latest={revision:fingerprint,...outcome(s.checks,results,manual?'manual':environment(s))};
   const failed = results.find(r => !r.passed);
+  if (failed?.missingExecutable) {
+    const executable=failed.argv?.[0] ?? failed.command;
+    const issue={reason:'Required check program is unavailable: '+executable+'.',action:'Install it or revise the trusted check, then approve and rerun verification.'};
+    s.policy ??= {};
+    s.policy.issue=issue;
+    record(s,'workflow-paused',issue.reason,{issue});
+    return;
+  }
   if (failed) {
     const message = failed.command + ' failed (' + failed.reason + ').\n' + failed.output;
     return fail(s, 'check', message, { results });

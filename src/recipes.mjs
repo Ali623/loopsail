@@ -13,7 +13,7 @@ const python=process.platform==='win32'?'python':'python3';
 const recipes={
   ledger:['Pocket Ledger','Run a browser expense ledger with per-account data and a separate API.','backend/server.mjs','cents<=0','cents<0','node start.mjs'],
   queue:['Queue','Reject blank tasks and allow tasks to be completed through an HTTP API.','api.mjs','!title.trim()','!title','node api.mjs'],
-  hours:['Hours','Group CSV minutes by project and reject negative time.','hours.py','minutes < 0','minutes < -5',python+' hours.py sample.csv']
+  hours:['Hours','Group CSV minutes by project and reject negative time.','hours.py','not raw_minutes.isdecimal()','False',python+' hours.py sample.csv']
 };
 export async function make(kind,dir,log=console.log){
   ensure(Object.hasOwn(recipes,kind),'Use create ledger, queue or hours followed by a fresh directory.');
@@ -28,13 +28,13 @@ export async function make(kind,dir,log=console.log){
   const tasks=[{title:'Build '+name,acceptance:goal,role:kind==='hours'?'developer':'backend'},
     {title:'Document first run',acceptance:'Supply a tested startup command and explain limits.'}];
   const worker={label:'offline recipe',async respond(p){
-    if(p.stage==='brief')return {summary:goal,criteria:tasks.map(t=>t.acceptance)};
+    if(p.stage==='brief')return {summary:goal,criteria:[goal,'Document the startup command and local project limits.']};
     if(p.stage==='plan')return {design:'Run a regression check, repair the known defect and review startup documentation.',tasks};
     if(p.stage==='review'){
       const all=inventory(dir).files;
       const expected=sources.filter(f=>p.taskNumber===2||f.path!=='README.md');
       const mismatch=expected.find(f=>!all.some(a=>a.path===f.path&&a.hash===f.hash));
-      return mismatch?{verdict:'changes',summary:'Restore the complete reference '+mismatch.path+' including usage and limits.'}:{verdict:'pass',summary:'Reference contents verified across '+expected.length+' files. Checks passed.'};
+      return mismatch?{verdict:'changes',summary:'Restore the complete reference '+mismatch.path+' including usage and limits.'}:{verdict:'pass',summary:'Reference contents verified across '+expected.length+' files. Checks passed.',evidence:[{criterion:p.taskNumber===2?2:1,detail:p.taskNumber===2?'README startup command and usage limits are covered by the local checks.':'Example behavior passes its automated checks.',check:1}]};
     }
     const now=inventory(dir);
     const files=sources.filter(f=>(f.path==='README.md')===(p.taskNumber===2)).map(f=>{

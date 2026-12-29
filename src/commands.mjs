@@ -28,7 +28,7 @@ import {record,reopen} from './workflow.mjs';
 export const routes={
  install:['agent','yes','dry-run'],configure:['agent','yes','dry-run'],uninstall:['yes','dry-run'],doctor:['json'],
  baseline:['check','manual','scope','revision','yes','managed','timeout'],execution:['yes','revision'],planning:['workflow'],start:['workflow','questionnaire','team','kind','type','mode','repos','architecture','theme','data','login','hosting','review','ops','features','budget','stack','check'],
- preview:[],decision:[],protect:['yes','revision'],gate:['strict'],changes:['scope','yes'],context:['json','scope','max-bytes','source','yes','refresh'],clean:['json','apply','yes','check','timeout'],audit:['json'],rescue:['json','check','timeout','scope'],dashboard:[],
+ preview:[],decision:[],protect:['yes','revision'],gate:['strict'],changes:['scope','yes'],context:['json','scope','max-bytes','source','yes','refresh'],clean:['json','apply','yes','check','timeout','scope'],audit:['json'],rescue:['json','check','timeout','scope'],dashboard:[],
  create:[],benchmark:['json'],recover:['yes'],rollback:['yes'],apply:['scope','yes'],run:['focus','max-bytes','agent','reviewer','worker','scope','check','max-fixes','max-steps','timeout'],
  monitor:[],team:['id','owner'],workspace:['path','id','contract'],deploy:['yes'],'restore-stage':['yes'],share:[],alert:[],plan:[],review:[],sync:[],unlock:['yes']
 };
@@ -100,11 +100,12 @@ export async function extended(root,cmd,value,extra,o){
     }
     if(o.apply){
       ensure(o.yes&&o.check?.length,'Review clean first. To apply whitespace changes provide --yes and --check "trusted command".');
+      ensure(o.scope?.length,'Select exact files or directories with --scope before applying cleanup.');
       ensure(!read(root,'transaction.json')?.active,'Recover interrupted work first.');
       const commands=o.check.map(argv);
       const verify=async()=> (await checks(root,commands,timeout,console.log)).every(r=>r.passed);
       ensure(await verify(),'Baseline failed. No cleanup applied.');
-      const doc=scan(root,cmd,true);
+      const doc=scan(root,cmd,true,undefined,o.scope);
       if(doc.applied){
         let ok=false;
         try{ok=await verify();}finally{if(!ok)recover(root,true);}

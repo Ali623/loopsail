@@ -74,7 +74,7 @@ Other actions
   team claim|release|worktree|list --id TASK --owner NAME
   workspace add --id NAME --path DIR [--contract TAG] | sync | alert "Text" | monitor URL
   apply FILE --scope DIR [--yes] | recover --yes | rollback --yes | unlock --yes
-  benchmark | run --worker FILE --scope PATH | clean --apply --yes --check CMD
+  benchmark | run --worker FILE --scope PATH | clean --apply --yes --scope PATH --check CMD
   detect | status | handoff | report | verify | instructions | connect TOOL
   note "Text" | answer "Text" | approve | revise "Plan feedback" | reopen
   new "Next goal" | submit [response.json] (reads stdin by default)
@@ -347,7 +347,7 @@ async function main() {
       for (const issue of evidence.issues) log(issue.reason+' '+issue.action);
       if (evidence.uncovered.length) log('Criteria without current test evidence: '+evidence.uncovered.join(', '));
       const prefix=assistant && assistantPrefix(root);
-      return log('PASS | '+s.tasks.length+' tasks | '+runs.length+' automated checks.\nNext: '+(prefix||'loopsail')+' report');
+      return log('Verification checks passed | '+s.tasks.length+' tasks | '+runs.length+' automated checks | release readiness: '+evidence.readiness+'.\nNext: '+(prefix||'loopsail')+' report');
     }
     if(s.arrival && !s.baseline && ['auto','done','submit','approve'].includes(cmd))
       throw new Stop('Preview loopsail baseline first.');

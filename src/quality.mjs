@@ -5,7 +5,7 @@ import {gitState} from './worktree.mjs';
 import {inventory} from './guard.mjs';
 import {detect,fileRole} from './stack.mjs';
 import {applyFiles} from './guard.mjs';
-export function scan(root,mode='rescue',fix=false,inspectionScopes){
+export function scan(root,mode='rescue',fix=false,inspectionScopes,editScopes=[]){
   const tree=inventory(root),issues=[...tree.issues],seen=new Map(),files=[];
   let tests=0, implementationFiles=0;
   for(const f of tree.files){
@@ -30,7 +30,8 @@ export function scan(root,mode='rescue',fix=false,inspectionScopes){
       const adjusted=src.replace(/[ \t]+(?=\r?$)/gm,'');
       if(adjusted!==src){
         add('trailing whitespace','Review before applying. Whitespace can matter inside literals.');
-        files.push({path:f.path,base:f.hash,content:adjusted});
+        if(!editScopes.length || editScopes.some(scope=>{const selected=String(scope).replace(/\\/g,'/').replace(/^\.\//,'').replace(/\/+$/,'');return !selected || f.path===selected || f.path.startsWith(selected+'/')}))
+          files.push({path:f.path,base:f.hash,content:adjusted});
       }
     }
   }

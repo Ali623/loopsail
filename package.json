@@ -1,6 +1,6 @@
 {
   "name": "loopsail",
-  "version": "0.3.0",
+  "version": "0.1.2",
   "description": "A guided software development workflow with resumable build, test and review loops.",
   "type": "module",
   "bin": { "loopsail": "bin/loopsail.mjs" },

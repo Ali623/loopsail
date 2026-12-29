@@ -43,7 +43,7 @@ export function execute(root, raw, input, seconds, env = process.env) {
       ended = true;
       clearTimeout(timer);
       resolve({ stdout, stderr, reports:[out.finish(), err.finish()], passed: code === 0 && !failure,
-        reason: failure || (signal ? 'signal ' + signal : 'exit ' + code),
+        reason: failure || (signal ? 'signal ' + signal : 'exit ' + code), missingExecutable: failure === 'ENOENT',
         durationMs: Date.now() - start });
     }
     child.on('error', e => { failure = e.code || 'process error'; done(null, null); });
@@ -82,7 +82,7 @@ export async function runChecks(commands, runCommand, log) {
       (new Set(ids).size !== ids.length ? 'duplicate test case ID' : '');
     const passed = run.passed && !failure;
     const invalid=reports.some(r=>r.failure && r.failure!=='reported test failures') || new Set(ids).size!==ids.length;
-    results.push({ ...(invalid?{invalid:true}:{}), command, argv:[...cmd], tests, passed,
+    results.push({ ...(invalid?{invalid:true}:{}), ...(run.missingExecutable?{missingExecutable:true}:{}), command, argv:[...cmd], tests, passed,
       reason:run.passed && failure ? failure : run.reason,
       durationMs:run.durationMs, output:passed ? '' : output });
     if (!passed) break;

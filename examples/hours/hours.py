@@ -5,10 +5,13 @@ import sys
 def totals(rows):
     groups = {}
     for number, row in enumerate(rows, 2):
+        if set(row) != {"project", "minutes"}:
+            raise ValueError(f"Check row {number}: expected exactly project and minutes")
         project = (row.get("project") or "").strip()
-        minutes = int(row.get("minutes") or "-1")
-        if not project or minutes < 0:
-            raise ValueError(f"Check row {number}")
+        raw_minutes = row.get("minutes") or ""
+        if not project or not raw_minutes.isascii() or not raw_minutes.isdecimal():
+            raise ValueError(f"Check row {number}: project and whole nonnegative minutes required")
+        minutes = int(raw_minutes)
         groups[project] = groups.get(project, 0) + minutes
     return groups
 
