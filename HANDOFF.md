@@ -16,7 +16,7 @@ The repository now targets package version `0.1.2`, matching the next release af
 
 ## Latest QA remediation checkpoint (2026-12-29)
 
-The QA report and plan were supplied as summaries in chat; their downloadable consolidated files and original project fixtures are not in this checkout. Work is on branch `release/v0.1.2-metadata`, committed as [7477db1](https://github.com/Ali623/loopsail/commit/7477db11d67bae0196bddfd914561720cf0d9acf), and pushed to [PR #17](https://github.com/Ali623/loopsail/pull/17). The pull request CI run [#78](https://github.com/Ali623/loopsail/actions/runs/52579851024) passed all eight jobs.
+The QA report and plan were supplied as summaries in chat; their downloadable consolidated files and original project fixtures are not in this checkout. Work is on branch `release/v0.1.2-metadata`, committed as [7477db1](https://github.com/Ali623/loopsail/commit/7477db11d67bae0196bddfd914561720cf0d9acf), and merged through [PR #17](https://github.com/Ali623/loopsail/pull/17) as [b5f23ae](https://github.com/Ali623/loopsail/commit/b5f23aec4f8fb57d42cde500147914aae1f62e9f). Post-merge CI run [#81](https://github.com/Ali623/loopsail/actions/runs/52592769031) passed all eight jobs.
 
 - Cleanup now requires explicit `--scope` paths and limits writes to those paths, including Windows-style nested paths. Baseline, retest and rollback behavior remain in place.
 - Ledger and Queue now buffer request bytes before UTF-8 decoding. Hours accepts only ASCII nonnegative whole-minute values and exact two-column rows.
@@ -30,7 +30,7 @@ Still unknown: the exact 61-command matrix and the three supplied independent pr
 
 ### Next action
 
-Next, compare the passing CI and local results with the consolidated QA report and original fixtures when available, then review PR #17 for merge. The summarized report says high-priority defects must be resolved, but its source files and fixtures were not supplied here. Keep the release blocked until that evidence is reviewed; do not treat CI as a substitute for the independent project suites.
+Next, compare the passing CI and local results with the consolidated QA report and original fixtures when available. The summarized report says high-priority defects must be resolved, but its source files and fixtures were not supplied here. Review those independent suites before claiming the report acceptance criteria are fully verified.
 
 ## Completed existing-project milestone
 
