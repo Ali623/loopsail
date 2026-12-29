@@ -1,7 +1,7 @@
 # LoopSail product improvement plan
 
-**Status:** Proposed for owner review; no product behavior changes are included here.  
-**Prepared:** 2026-12-29  
+**Status:** Proposed for owner review; no product behavior changes are included here.
+**Prepared:** 2026-12-29
 **Next milestone:** Platform confidence and first-use validation
 
 ## Decision summary
