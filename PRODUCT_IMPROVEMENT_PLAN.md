@@ -2,7 +2,7 @@
 
 **Status:** Accepted for implementation. Platform confidence work is in progress. First-use participant research is deferred to a future milestone.
 **Prepared:** 2026-12-29
-**Next milestone:** Platform confidence and first-use validation
+**Next milestone:** Platform confidence
 
 ## Decision summary
 
