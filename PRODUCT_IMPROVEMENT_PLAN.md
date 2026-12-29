@@ -1,6 +1,6 @@
 # LoopSail product improvement plan
 
-**Status:** Accepted for implementation. Platform confidence work is in progress; hosted cross-platform CI and five-session user validation remain pending.
+**Status:** Accepted for implementation. Platform confidence work is in progress. First-use participant research is deferred to a future milestone.
 **Prepared:** 2026-12-29
 **Next milestone:** Platform confidence and first-use validation
 
@@ -8,7 +8,7 @@
 
 LoopSail already has broad workflow coverage: onboarding, planning and approval, task loops, checks and review, saved context, evidence gates, existing-project inspection, offline/manual use, local team worktrees, and a Linux managed runner. The next investment should prove that people can use the existing workflow reliably and understand its evidence before adding another broad workflow stage.
 
-Prioritize the supported runtime and core CLI across Windows, macOS, and Linux. In the same milestone, observe real first-use sessions and use what people do and misunderstand to shape later onboarding and evidence-display changes. Managed isolation remains Linux-only until separate Windows and macOS designs meet an explicit security threat model.
+Prioritize the supported runtime and core CLI across Windows, macOS, and Linux. Defer participant research and onboarding changes to a future milestone. Managed isolation remains Linux-only until separate Windows and macOS designs meet an explicit security threat model.
 
 ## What the repository contains
 
@@ -53,14 +53,14 @@ Sources: [Stack Overflow Developer Survey 2026](https://survey.stackoverflow.co/
 | P3 | Add Windows/macOS managed execution | Could make managed roles available beyond Linux | High security and maintenance risk; platform isolation primitives differ | Separate threat-model and architecture project; no host fallback |
 | P3 | Remote coordination, more provider integrations, broader dependency/security scanning, larger context limits | Could help some teams and large projects | High scope; user demand and safe operating model are unproven | Defer; measure demand first |
 
-## Selected milestone: platform confidence and first-use validation
+## Selected milestone: platform confidence
 
 ### Goals
 
 - Establish a truthful, testable support contract for the core CLI, packed installer, Manual workflow, and host checks on Windows, macOS, and Linux.
 - Test supported, maintained Node LTS releases. Based on the current release schedule, target Node 22, 24, and 26. The package engine and user-facing docs now set Node 22 as the minimum; legacy Node 20 jobs remain only until live required checks are migrated.
 - Make platform-specific behavior fail clearly and safely. Managed execution continues to require Linux and Bubblewrap.
-- Observe where real users get stuck before changing the onboarding flow or adding more commands.
+- Keep onboarding changes and participant research out of this milestone.
 
 ### Work packages
 
@@ -79,29 +79,22 @@ Sources: [Stack Overflow Developer Survey 2026](https://survey.stackoverflow.co/
 - Confirm unsupported managed mode refuses to start any project command and does not silently switch to host execution.
 - Keep provider-specific live compatibility claims separate; a CLI smoke test does not certify external assistants.
 
-#### 3. Observe first-use journeys
+#### 3. First-use observation (deferred)
 
-Run a small, consented qualitative study with five first-time participants. Include people new to software development or domain experts, intermediate developers, and an experienced maintainer. Use disposable/synthetic or participant-approved projects. Do not collect telemetry or private project contents.
-
-Give participants two tasks: start and verify a small new project, and inspect/resume a small existing project with one known failing check. Observe without teaching them the commands. Record time to first useful action, where they pause or choose the wrong action, recovery after a failed check/session restart, and whether they can explain what the evidence does and does not establish.
-
-Treat five sessions as exploratory evidence, not a statistically representative result. Fix the highest-impact repeated blocker, then retest with new participants.
-
+The five-participant qualitative study is deferred by the owner and is not part of this platform-confidence milestone or its release acceptance criteria. Revisit it in a separate product-research milestone when participant recruitment is practical.
 ### Acceptance criteria
 
 - CI is green on Windows, macOS, and Linux for each supported Node LTS line, including packed install and fresh offline/manual smoke.
 - The support matrix distinguishes validated core behavior from Linux-only managed execution and from unvalidated live provider behavior.
 - Cross-platform tests cover process invocation, terminal fallback, paths/line endings, and safety-critical file behavior. Any unsupported combination has an actionable explanation and fails closed.
 - No model output can enable a shell, choose a provider implicitly, skip a check, weaken independent tests, or cross approved write scopes as part of a platform fix.
-- The five-session report records task outcomes, time-to-first-useful-action, repeated blockers, evidence comprehension, and follow-up changes. Do not claim general usability from this sample.
-- The owner reviews the before/after evidence and updates the roadmap before expanding managed execution or adding broad feature work.
+- First-use research is deferred; this milestone makes no usability claims.
+- The owner reviews the before/after platform evidence and updates the roadmap before expanding managed execution or adding broad feature work.
 
 ## Delivery sequence
 
 1. **Platform support PR:** implementation is underway. Runtime policy, platform-specific process and filesystem cases, and packed install/offline smoke coverage are in the feature branch. Hosted results on Windows, macOS and Linux for Node 22/24/26 are pending.
-2. **User observation:** run the five sessions after the platform matrix is green; record results without participant or project secrets. Participants have not yet been recruited.
-3. **Usability/evidence PR:** use the sessions to choose the highest-impact repeated blocker; retain explicit evidence limits and existing approval boundaries.
-4. **Reassess:** decide whether command metadata consolidation, large-project performance, or portable managed execution merits its own plan.
+2. **Reassess:** after the platform matrix is green, decide whether command metadata consolidation, large-project performance, portable managed execution, or user research merits a separate plan.
 
 Keep changes reviewable and independently testable. Do not combine a new sandbox backend, remote team service, broad security scanner, or provider expansion with the platform parity work.
 
@@ -115,4 +108,4 @@ Keep changes reviewable and independently testable. Do not combine a new sandbox
 
 ## Review outcome to record
 
-Before implementation, record the accepted Node support floor, OS/capability matrix, CI budget, session recruitment/task plan, and any changes the owner wants. Keep the current developer-preview status until the acceptance criteria are met.
+Keep the current developer-preview status until the platform acceptance criteria are met. Participant research requires a separate future decision.
