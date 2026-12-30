@@ -27,10 +27,8 @@ jobs:
           "$cli" -C "$RUNNER_TEMP/manual" install --agent manual --yes
           "$cli" create ledger "$RUNNER_TEMP/pocket"
           "$cli" -C "$RUNNER_TEMP/pocket" verify
-          status=0
-          "$cli" -C "$RUNNER_TEMP/pocket" gate > "$RUNNER_TEMP/gate.json" || status=$?
-          test "$status" = 1
-          grep -q '"checks-only"' "$RUNNER_TEMP/gate.json"
+          "$cli" -C "$RUNNER_TEMP/pocket" gate > "$RUNNER_TEMP/gate.json"
+          node -e 'const fs=require("node:fs"); const gate=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); if (gate.passed !== true || !Array.isArray(gate.blockers) || gate.blockers.length !== 0) { console.error("Expected the Pocket Ledger evidence gate to pass"); process.exit(1); }' "$RUNNER_TEMP/gate.json"
           "$cli" benchmark
           sha256sum loopsail.tgz > SHA256SUMS
       - uses: actions/upload-artifact@v4
