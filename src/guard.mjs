@@ -71,7 +71,7 @@ export function output(root,key){
   const parts=key.split('/');
   let dir=root;
   for(const name of parts){
-    ensure(safeComponent.test(name)&&!/[. ]$/.test(name)&&!skip.has(name)&&!hidden.test(name)&&!protectedFile.test(name)&&!/^(?:nul|prn|aux|con|com[1-9Â¹Â²Â³]|lpt[1-9Â¹Â²Â³])(\.|$)/i.test(name),'Unsafe component '+name);
+    ensure(safeComponent.test(name)&&!/[. ]$/.test(name)&&!skip.has(name)&&!hidden.test(name)&&!protectedFile.test(name)&&!/^(?:nul|prn|aux|con|com[1-9¹²³]|lpt[1-9¹²³])(\.|$)/i.test(name),'Unsafe component '+name);
     dir=path.join(dir,name);
     if(exists(dir)) {
       const st=fs.lstatSync(dir);
