@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## v0.1.3
 
 - Align the release archive workflow with the Pocket Ledger demo's passing review-evidence gate.
 
