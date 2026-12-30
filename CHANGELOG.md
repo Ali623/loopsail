@@ -6,6 +6,7 @@
 - Add offline packed-install and Manual demo coverage to the platform CI matrix.
 - Harden Windows check execution by rejecting direct .cmd/.bat launchers without invoking a shell and terminating timed-out process trees.
 - Preserve Unicode proposal paths while rejecting Windows device names and unsafe directory junctions.
+- Correct Windows reserved-name matching for superscript digits and use an ASCII-safe site footer separator.
 
 ## v0.1.2
 
