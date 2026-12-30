@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Align the release archive workflow with the Pocket Ledger demo's passing review-evidence gate.
+
 - Require Node.js 22 or newer and validate the CLI across Windows, macOS and Linux on Node 22, 24 and 26.
 - Add offline packed-install and Manual demo coverage to the platform CI matrix.
 - Harden Windows check execution by rejecting direct .cmd/.bat launchers without invoking a shell and terminating timed-out process trees.
